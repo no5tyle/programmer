@@ -3013,6 +3013,32 @@ function loadScript(src) {
   });
 }
 
+/**
+ * The page's styles, put in the PDF's copy of the page. html2canvas copies the page into a blank frame, and some
+ * browsers (Safari) read the copy's stylesheet links against that frame rather than this site, so none would load
+ * and the PDF would come out unstyled, over many pages. The copy needs nothing fetched this way: each stylesheet of
+ * this site's is written into it; any other (the fonts) is linked by its full address.
+ */
+function inlineStyles(doc) {
+  const sheets = new Map();
+  for (const sheet of document.styleSheets) {
+    const node = sheet.ownerNode;
+    if (node?.tagName !== 'LINK') continue;
+    let css = null;
+    try { css = [...sheet.cssRules].map((r) => r.cssText).join('\n'); } catch { /* another site's: linked instead */ }
+    sheets.set(node.getAttribute('href'), { css, href: sheet.href });
+  }
+  doc.querySelectorAll('link[rel~="stylesheet"]').forEach((link) => {
+    const found = sheets.get(link.getAttribute('href'));
+    if (!found) return;
+    if (found.css != null) {
+      const style = doc.createElement('style');
+      style.textContent = found.css;
+      link.replaceWith(style);
+    } else if (found.href) link.href = found.href;
+  });
+}
+
 /** Build the program as a PDF Blob, split over pages at row boundaries if it doesn't fit one. */
 async function buildPdf() {
   for (const src of PDF_LIBS) await loadScript(src);
@@ -3025,6 +3051,7 @@ async function buildPdf() {
   const canvas = await window.html2canvas(sheet, {
     scale, backgroundColor: '#ffffff', logging: false, useCORS: true, windowWidth: 1600, windowHeight: 1200,
     onclone(doc) {
+      inlineStyles(doc);
       doc.body.classList.remove('mobile', 'm-preview');
       const p = doc.querySelector('#paper');
       p.style.transform = 'none';
