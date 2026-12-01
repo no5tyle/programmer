@@ -382,10 +382,10 @@ test.describe('toolbar and menus', () => {
     // Another row's cell moves the picker there. A row well below: the picker covers the rows just under its
     // cell, and the formatting bar the row above. Clicked where it is, as scrolling the program closes the picker.
     await page.click('#sheet tbody tr:nth-child(2) td.c-leader');
-    const other = await page.locator('#sheet tbody tr:nth-child(8) td.c-leader').boundingBox();
+    const other = await page.locator('#sheet tbody tr:nth-child(9) td.c-leader').boundingBox();
     await page.mouse.click(other.x + other.width / 2, other.y + other.height / 2);
     await expect(page.locator('#popover')).toBeVisible();
-    expect(await page.evaluate(() => popCtx.id)).toBe(await page.evaluate(() => state.rows[7].id));
+    expect(await page.evaluate(() => popCtx.id)).toBe(await page.evaluate(() => state.rows[8].id));
     expect(errors).toEqual([]);
   });
 

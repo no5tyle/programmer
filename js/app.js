@@ -1694,7 +1694,13 @@ function fit() {
   };
   // No word may ever break: labels and cells must fit their column's width at the current size.
   const widthsOk = () => cellsOk && $$('.c-week .wk, thead .th-l', sheet).every(overflowsNot);
-  const fits = () => sheet.scrollHeight <= sheet.clientHeight + 1 && widthsOk();
+  // Printed, the sheet is 1mm shorter (css/app.css) and browsers' print text can run a touch taller than on screen,
+  // so a fit leaves a little room at the bottom: otherwise the last thing on the page (the notes box) loses its edge
+  const MM = 96 / 25.4;
+  const room = Math.round(2 * MM);
+  /** Where the sheet's content ends, from the sheet's top (its scrollHeight is never less than its height) */
+  const contentEnd = () => { const last = sheet.lastElementChild; return last ? last.offsetTop + last.offsetHeight - sheet.offsetTop : 0; };
+  const fits = (r = room) => sheet.scrollHeight <= sheet.clientHeight + 1 && contentEnd() <= sheet.clientHeight - r && widthsOk();
 
   const max = Math.max(5, +o.maxFont || 11);
   const min = Math.min(max, Math.max(4, +o.minFont || 6.5));
@@ -1702,7 +1708,10 @@ function fit() {
   setFs(max);
   if (!fits() && o.autoFit) {
     setFs(min);
-    if (fits()) {
+    // Only fits without the room, at the smallest size: still one page, as it was
+    const tight = !fits() && fits(-1);
+    if (tight) fs = min;
+    else if (fits()) {
       let lo = min, hi = max;
       for (let i = 0; i < 9; i++) {
         const mid = (lo + hi) / 2;
@@ -1722,11 +1731,11 @@ function fit() {
     }
   }
 
-  const one = sheet.scrollHeight <= sheet.clientHeight + 1;
+  const one = sheet.scrollHeight <= sheet.clientHeight + 1;   // over one page only when it really is (the room above is for printing)
   if (one && o.stretch && table && state.rows.length) {
     const last = sheet.lastElementChild;
     const spare = (sheet.offsetTop + sheet.clientHeight) - (last.offsetTop + last.offsetHeight);
-    const grow = Math.min(spare - 6, table.offsetHeight * 0.6);
+    const grow = Math.min(spare - Math.round(3 * MM), table.offsetHeight * 0.6);
     if (grow > 4) table.style.height = `${table.offsetHeight + grow}px`;
   }
 
@@ -2525,7 +2534,7 @@ function addActivity() {
 async function fillExampleActivities() {
   let ex;
   try {
-    const res = await fetch('examples/example-program.json');
+    const res = await fetch('/examples/example-program.json');
     ex = await res.json();
   } catch {
     toast('The example couldn\'t be loaded. Check you\'re online and try again.', 'error');

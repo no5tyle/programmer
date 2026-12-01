@@ -96,6 +96,32 @@ test.describe('files', () => {
     expect(w).toBeGreaterThan(h);
   });
 
+  test("the app-made PDF keeps its styles at a group's address, in browsers whose copy of the page ignores <base>", async ({ page }, info) => {
+    await fillCubs(page);
+    // Safari and Firefox read the copy's relative links against /g/{gid}/, not <base href="/">: each would be missing
+    await page.evaluate(() => { history.replaceState(null, '', '/g/g1/'); document.querySelector('base').remove(); });
+    const dl = await save(page, 'pdf');
+    const file = info.outputPath('program.pdf');
+    await dl.saveAs(file);
+    expect(pdfPages(fs.readFileSync(file))).toBe(1);
+  });
+
+  test('a program filling the page leaves room at the bottom, so a printout keeps the notes box whole', async ({ page }) => {
+    await fillCubs(page);
+    await page.evaluate(() => {
+      for (let i = 0; i < 6; i++) state.extras.notes.push({ heading: '', text: 'Please bring a hat, a drink bottle and sunscreen to every activity this term.' });
+      state.options.stretch = true;
+      renderAll();
+    });
+    await expect(page.locator('#fitStatus')).toHaveText('Fits on one page');
+    const spare = await page.evaluate(() => {
+      const sheet = document.querySelector('#sheet');
+      const last = sheet.lastElementChild;
+      return (sheet.offsetTop + sheet.clientHeight) - (last.offsetTop + last.offsetHeight);
+    });
+    expect(spare).toBeGreaterThanOrEqual(Math.round(2 * 96 / 25.4));   // the printed sheet is 1mm shorter
+  });
+
   test('the README example opens and fits one page', async ({ page }) => {
     await page.click('#btnImport');
     await page.setInputFiles('#fileJson', require('path').join(__dirname, '..', 'examples', 'example-program.json'));
