@@ -920,38 +920,18 @@ function renderAccountButton() {
   // Version history is for programs in the account
   const history = $('#btnHistory');
   if (history) history.hidden = !(accountsOn() && signedIn());
-  const btn = $('#btnAccount');
-  if (!btn) return;
-  btn.hidden = !accountsOn();
-  if (signedIn()) {
-    const initial = ((me?.user?.name || session.email || '?').trim()[0] || '?').toUpperCase();
-    btn.className = 'btn btn-ghost btn-account';
-    btn.innerHTML = `<span class="avatar">${esc(initial)}</span>`;
-    btn.title = `Signed in as ${session.email}`;
-    btn.setAttribute('aria-label', 'Account');
-  } else {
-    btn.className = 'btn btn-outline btn-signin';
-    btn.textContent = 'Sign in';
-    btn.title = 'Save your programs to your account, to use on any device';
-    btn.removeAttribute('aria-label');
-  }
+  // The top bar's own Sign in, or the profile menu: each group's site, Account, Sign out and the version (qs-frame)
+  const frame = $('qs-frame');
+  if (!frame) return;
+  if (!accountsOn()) { frame.setAttribute('signin', 'off'); frame.user = undefined; return; }
+  frame.removeAttribute('signin');
+  if (ACCOUNT.version) frame.setAttribute('version', ACCOUNT.version);
+  frame.menuItems = signedIn() ? myGroups().map((g) => ({
+    label: g.name, hint: 'Members, units and settings', icon: GROUP_ICON, onSelect: () => openGroupSite(g.id),
+  })) : [];
+  frame.user = signedIn() ? { name: me?.user?.name || '', email: session.email } : null;
 }
-
-function openAccountMenu(anchor) {
-  if (!signedIn()) { openSignIn(); return; }
-  if (!pop.hidden && popCtx?.type === 'account') { closePopover(); return; }
-  openPopover(anchor, `
-    <div class="pop-title">${esc(me?.user?.name || 'Your account')}<div class="pop-sub pop-email">${esc(session.email)}</div></div>
-    <div class="menu">
-      ${myGroups().map((g) => `<button data-group-site="${esc(g.id)}" title="${esc(g.name)}'s members, units and settings (opens group.qstored.org)"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 7-2.6"/></svg><span>${esc(g.name)}<small class="menu-sub">Members, units and settings</small></span></button>`).join('')}
-      <button id="pAccount" title="Your name, plan, billing and data, across qStored's apps (opens account.qstored.org)"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Account</button>
-      <button id="pSignOut"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h9"/></svg>Sign out</button>
-    </div>
-    ${ACCOUNT.version ? `<div class="pop-version" title="The commit this copy of the Program Builder was built from">Version ${esc(ACCOUNT.version)}</div>` : ''}`, { type: 'account' });
-  $('#pAccount').onclick = () => { closePopover(); openQstoredAccount(); };
-  pop.querySelectorAll('[data-group-site]').forEach((b) => { b.onclick = () => { closePopover(); openGroupSite(b.dataset.groupSite); }; });
-  $('#pSignOut').onclick = signOut;
-}
+const GROUP_ICON = 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 7-2.6';
 
 /**
  * The qStored account site, in a new tab: the name, plan and billing, and the data (download, the bin of
@@ -1827,7 +1807,9 @@ function accountInit() {
   renderAccountButton();
   if (!accountsOn()) { session = null; return; }
   refreshSaveState();
-  $('#btnAccount').onclick = (e) => openAccountMenu(e.currentTarget);
+  // The top bar's Sign in and Sign out (qs-frame)
+  $('qs-frame')?.addEventListener('qs-sign-in', () => openSignIn());
+  $('qs-frame')?.addEventListener('qs-sign-out', () => signOut());
 
   // Signed in or out in another tab (the sign-in link opens one): follow it
   window.addEventListener('storage', (e) => {

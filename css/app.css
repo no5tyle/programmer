@@ -41,7 +41,12 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .brand-title { font-weight: 700; font-size: var(--n5-bar-title-size); letter-spacing: -.01em; }
 .brand-sub { font-size: var(--n5-bar-sub-size); color: var(--muted); }
 /* Signed in with groups: the bar's group switcher stands where the app's name was, as in qStored's other apps */
-body.has-groups .appbar .brand-text { display: none; }
+body.has-groups .appbar .qf-brand { display: none; }
+.appbar .qf-brand-name { font-weight: 700; font-size: var(--n5-bar-title-size); letter-spacing: -.01em; color: var(--text); }
+.appbar .qf-brand-sub { font-size: var(--n5-bar-sub-size); color: var(--muted); }
+.appbar .qf-brand { padding: 0; margin-right: 0; }
+.appbar .qf-brand:hover { background: none; }
+.appbar .qf-me-wrap { margin-left: 4px; }
 .appbar qs-group-switcher { font-size: var(--n5-bar-title-size); max-width: 22rem; }
 .appbar-actions { display: flex; align-items: center; gap: 4px; }
 .divider { width: 1px; height: 24px; background: var(--border); margin: 0 6px; }
@@ -335,8 +340,6 @@ textarea.bound-textarea:focus { outline: none; border-color: var(--primary); box
 }
 .pop-title { font-weight: 700; font-size: 14px; }
 .pop-sub { font-weight: 500; color: var(--muted); margin-left: 4px; }
-/* The version (the commit this copy was built from), at the foot of the account menu */
-.pop-version { margin: 6px -4px 0; padding: 8px 10px 2px; border-top: .5px solid var(--border); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; user-select: all; }
 .popover:has(.days) { max-width: 340px; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .day {
