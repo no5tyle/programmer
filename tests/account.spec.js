@@ -554,6 +554,8 @@ test.describe('signed in', () => {
     await page.click('#btnAccount');
     await expect(page.locator('#popover')).toContainText('akela@example.com');
     await expect(page.locator('#popover .menu button')).toHaveText(['Account', 'Sign out']);
+    // At its foot, the version: the commit this copy was built from
+    await expect(page.locator('#popover .pop-version')).toHaveText('Version abc1234');
     await context.route('https://account.qstored.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>account</p>' }));
     const [tab] = await Promise.all([context.waitForEvent('page'), page.click('#pAccount')]);
     await tab.waitForLoadState();

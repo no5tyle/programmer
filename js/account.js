@@ -1296,7 +1296,8 @@ function openAccountMenu(anchor) {
       ${myGroups().map((g) => `<button data-group-site="${esc(g.id)}" title="${esc(g.name)}'s members, units and settings (opens group.qstored.org)"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 7-2.6"/></svg><span>${esc(g.name)}<small class="menu-sub">Members, units and settings</small></span></button>`).join('')}
       <button id="pAccount" title="Your name, plan, billing and data, across qStored's apps (opens account.qstored.org)"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Account</button>
       <button id="pSignOut"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h9"/></svg>Sign out</button>
-    </div>`, { type: 'account' });
+    </div>
+    ${ACCOUNT.version ? `<div class="pop-version" title="The commit this copy of the Program Builder was built from">Version ${esc(ACCOUNT.version)}</div>` : ''}`, { type: 'account' });
   $('#pAccount').onclick = () => { closePopover(); openQstoredAccount(); };
   pop.querySelectorAll('[data-group-site]').forEach((b) => { b.onclick = () => { closePopover(); openGroupSite(b.dataset.groupSite); }; });
   $('#pSignOut').onclick = signOut;

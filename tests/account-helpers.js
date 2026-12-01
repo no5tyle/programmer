@@ -83,7 +83,7 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
   };
 
   await page.addInitScript(([api, email, microsoft]) => {
-    window.QSTORED_CONFIG = { apiBase: api, firebaseApiKey: 'test-key', supportEmail: 'help@example.com', syncGap: 30, retryGap: 150, microsoftSignIn: microsoft };
+    window.QSTORED_CONFIG = { version: 'abc1234', apiBase: api, firebaseApiKey: 'test-key', supportEmail: 'help@example.com', syncGap: 30, retryGap: 150, microsoftSignIn: microsoft };
     // signedIn: the test opens the app from a sign-in link (SIGN_IN_LINK), as a leader would arrive
     if (email && !localStorage.getItem('qstored.session')) localStorage.setItem('qstored.pendingEmail', email);
   }, [API, signedIn ? SESSION.email : null, microsoft]);

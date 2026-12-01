@@ -60,6 +60,7 @@ jobs:
           node -e '
             const v = JSON.parse(process.env.SETTINGS || "{}");
             const settings = {
+              version: (process.env.GITHUB_SHA || "").slice(0, 7),
               apiBase: v.API_BASE || "", firebaseApiKey: v.FIREBASE_API_KEY || "", supportEmail: v.SUPPORT_EMAIL || "",
               privacyUrl: v.PRIVACY_URL || "", termsUrl: v.TERMS_URL || "",
               microsoftSignIn: v.MICROSOFT_SIGN_IN === "true",
