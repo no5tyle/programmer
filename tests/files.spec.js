@@ -106,6 +106,20 @@ test.describe('files', () => {
     expect(pdfPages(fs.readFileSync(file))).toBe(1);
   });
 
+  test("the app-made PDF needs no stylesheet fetched for its copy of the page (Safari can't fetch them there)", async ({ page }, info) => {
+    await fillCubs(page);
+    await page.evaluate(() => loadScript(PDF_LIBS[0]).then(() => loadScript(PDF_LIBS[1])));
+    // From here, the app's stylesheets can't be fetched again: the copy has to do without
+    await page.route(/\/css\/.*\.css/, (route) => route.abort());
+    await page.evaluate(() => { history.replaceState(null, '', '/g/g1/'); document.querySelector('base').remove(); });
+    const dl = await save(page, 'pdf');
+    const file = info.outputPath('program.pdf');
+    await dl.saveAs(file);
+    expect(pdfPages(fs.readFileSync(file))).toBe(1);
+    // The copy still asks for them (before its styles are written in): blocked here, as they'd fail in Safari
+    for (let i = errors.length - 1; i >= 0; i--) if (errors[i] === 'Failed to load resource: net::ERR_FAILED') errors.splice(i, 1);
+  });
+
   test('a program filling the page leaves room at the bottom, so a printout keeps the notes box whole', async ({ page }) => {
     await fillCubs(page);
     await page.evaluate(() => {
