@@ -3568,7 +3568,7 @@ function bindEvents() {
 /*
  * Password managers and the browser's autofill guess what a field is from its label: "Title" looks
  * like Mr/Mrs/Ms, "Group name" like a company, a leader's name and contact like a person's details.
- * Nothing here is personal details or a login, so every text field is marked to be left alone:
+ * Nothing here is personal details or a login (but the sign-in box), so every text field is marked to be left alone:
  * LastPass (data-lpignore), 1Password (data-1p-ignore), Bitwarden (data-bwignore), Dashlane
  * (data-form-type) and the browser (autocomplete). Fields added later (popovers, phone panels, the
  * setup wizard) are marked as they appear.
@@ -3578,7 +3578,7 @@ const TEXT_FIELDS = 'input:not([type=checkbox]):not([type=radio]):not([type=colo
 function markNoAutofill(root) {
   const fields = root.matches?.(TEXT_FIELDS) ? [root] : [...root.querySelectorAll?.(TEXT_FIELDS) || []];
   fields.forEach((el) => {
-    if (el.dataset.lpignore) return;
+    if (el.dataset.lpignore || el.closest('[data-login]')) return;   // signing in is a login: password managers fill it
     el.setAttribute('autocomplete', 'off');
     el.setAttribute('data-lpignore', 'true');
     el.setAttribute('data-1p-ignore', '');

@@ -128,6 +128,15 @@ signed in), for the project **`qstored`** (number **560810336067**) and its depl
    unpublish, and remove the custom domain there. Keep the `_github-pages-challenge-no5tyle` TXT record: it stops
    anyone else's GitHub Pages site claiming a qstored.org address.
 
+## Passwords
+
+Someone who signs in by email link (or Microsoft) can add a password on the account site (account.qstored.org,
+the **Password** card on its Account page), and then sign in with it on every qStored app, as well as by link.
+Nobody makes an account with a password, and a forgotten one is no trouble: sign in by link and set a new one.
+Firebase only changes a password within a few minutes of signing in, so the account site asks someone signed in
+for longer to confirm it's them first (their current password, or an emailed link that brings them back to the
+card). It's Firebase's Email/Password provider, the one email links are part of, so it needs nothing turned on.
+
 ## Sign in with Microsoft
 
 The sign-in box can offer **Sign in with Microsoft**

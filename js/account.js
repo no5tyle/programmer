@@ -22,6 +22,7 @@ const ACCOUNT = Object.assign({
 
 const SESSION_KEY = 'qstored.session';              // { uid, email, idToken, refreshToken, expiresAt }
 const PENDING_EMAIL_KEY = 'qstored.pendingEmail';   // the address a sign-in link was sent to, from this browser
+const METHOD_KEY = 'qstored.method';                // 'password' once someone signs in with one here: offered first
 const ME_KEY = 'qstored.me';                        // the last GET /me, for limits while offline
 const IDP_KEY = 'qstored.idp';                      // { sessionId, at, link }: a Microsoft sign-in under way
 const LINK_KEY = 'qstored.linkMicrosoft';           // { email, pendingToken, at }: Microsoft to link after an email link
@@ -101,6 +102,31 @@ async function signInWithLink(email, oobCode) {
     uid: r.localId, email: r.email || email, idToken: r.idToken, refreshToken: r.refreshToken,
     expiresAt: Date.now() + (+r.expiresIn || 3600) * 1000,
   });
+}
+
+/*
+ * A password as well as the email link: added on the account site (account.qstored.org) once signed in by link or
+ * Microsoft, then usable on any qStored site. Nobody makes an account with one (the API turns unconfirmed ones away).
+ */
+const ACCOUNT_SITE = 'https://account.qstored.org/';
+
+async function signInWithPassword(email, password) {
+  let r;
+  try {
+    r = await firebaseCall('identitytoolkit.googleapis.com', '/v1/accounts:signInWithPassword', { email, password, returnSecureToken: true });
+  } catch (err) {
+    if (err.offline) throw err;
+    const code = err.code || '';
+    const message = /^(INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL|MISSING_PASSWORD)/.test(code)
+      ? "That email and password don't match. No password yet? Sign in with an email link, then add one on your account page."
+      : code.startsWith('TOO_MANY_ATTEMPTS') ? 'Too many tries. Wait a few minutes, or sign in with an email link.'
+        : code.startsWith('USER_DISABLED') ? 'This account has been turned off. Contact us if that seems wrong.'
+          : /^(OPERATION_NOT_ALLOWED|PASSWORD_LOGIN_DISABLED)/.test(code) ? "Signing in with a password isn't turned on yet. Use an email link."
+            : "You couldn't be signed in. Try again, or use an email link.";
+    throw Object.assign(new Error(message), { shown: true, code });
+  }
+  try { localStorage.setItem(METHOD_KEY, 'password'); } catch { /* offered the link first next time */ }
+  setSession({ uid: r.localId, email: r.email || email, idToken: r.idToken, refreshToken: r.refreshToken, expiresAt: Date.now() + (+r.expiresIn || 3600) * 1000 });
 }
 
 /** Signs in (or out, with null) here and on every other qStored site. */
@@ -919,35 +945,66 @@ function askFor({ title, body, label, type = 'text', value = '', button }) {
 
 const MS_LOGO = '<svg class="ms-logo" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>';
 
-/** The sign-in box: Sign in with Microsoft (when it's on), or an email link. Answers the email, 'microsoft' or null. */
-function askSignIn(email) {
+/**
+ * The sign-in box: Sign in with Microsoft (when it's on), an email link, or a password. Answers { email, password }
+ * (no password: email a link), 'microsoft' or null.
+ */
+function askSignIn(email, usePassword) {
   const microsoft = ACCOUNT.microsoftSignIn;
+  let withPassword = usePassword;
   const done = modal({
     title: 'Sign in',
-    body: `<p>Save your programs to your account, to use on any device. ${microsoft
-      ? 'Sign in with your Microsoft account, or get a link to sign in by email.'
-      : 'Enter your email and we\'ll send you a link to sign in. There\'s no password.'}</p>
+    body: `<div data-login><p>Save your programs to your account, to use on any device. ${microsoft
+      ? 'Sign in with your Microsoft account, get a link to sign in by email, or use your password if you\'ve added one.'
+      : 'Enter your email and we\'ll send you a link to sign in, or use your password if you\'ve added one.'}</p>
       ${microsoft ? `<button class="btn btn-ms" type="button" data-i="2">${MS_LOGO}Sign in with Microsoft</button>
-        <div class="or"><span>or use an email link</span></div>` : ''}
-      <label class="field"><span>Email</span><input type="email" id="askInput" value="${esc(email)}" autocomplete="email"></label>
-      ${policyLinks()}`,
+        <div class="or"><span>or with your email</span></div>` : ''}
+      <label class="field"><span>Email</span><input type="email" id="askInput" name="username" value="${esc(email)}" autocomplete="username"></label>
+      <label class="field" id="askPasswordField"><span>Password</span><input type="password" id="askPassword" autocomplete="current-password"></label>
+      <button class="btn btn-text" type="button" id="btnAskPassword"></button>
+      <p class="hint" id="askPasswordHint">Forgotten it, or never added one? Use an email link instead, then set a password on your <a href="${ACCOUNT_SITE}" target="_blank" rel="noopener">account page</a>.</p>
+      ${policyLinks()}</div>`,
     buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' }, { label: 'Email me a link', value: 'ok', cls: 'btn-primary' },
       { label: 'Sign in with Microsoft', value: 'microsoft', inBody: true }],
   });
-  const input = $('#askInput');
-  if (!microsoft) { input.focus(); input.select(); }
-  input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#modal .btn-primary').click(); } };
-  return done.then((choice) => (choice === 'ok' ? input.value.trim() : choice));
+  const input = $('#askInput'), pw = $('#askPassword');
+  const show = () => {
+    $('#askPasswordField').hidden = !withPassword;
+    $('#askPasswordHint').hidden = !withPassword;
+    $('#btnAskPassword').textContent = withPassword ? 'Email me a link instead' : 'Sign in with a password';
+    $('#modal .btn-primary').textContent = withPassword ? 'Sign in' : 'Email me a link';
+  };
+  show();
+  $('#btnAskPassword').onclick = () => { withPassword = !withPassword; show(); (withPassword && input.value ? pw : input).focus(); };
+  if (!microsoft || email) { (withPassword && email ? pw : input).focus(); }
+  const enter = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#modal .btn-primary').click(); } };
+  input.onkeydown = enter; pw.onkeydown = enter;
+  return done.then((choice) => (choice === 'ok' ? { email: input.value.trim(), password: withPassword ? pw.value : null } : choice));
 }
 
 async function openSignIn() {
   closePopover();
   let email = '';
+  let usePassword = (() => { try { return localStorage.getItem(METHOD_KEY) === 'password'; } catch { return false; } })();
   for (;;) {
-    email = await askSignIn(email);
-    if (email === null) return;
-    if (email === 'microsoft') { await startMicrosoftSignIn(); return; }
+    const asked = await askSignIn(email, usePassword);
+    if (asked === null) return;
+    if (asked === 'microsoft') { await startMicrosoftSignIn(); return; }
+    email = asked.email;
+    usePassword = asked.password != null;
     if (!validEmail(email)) { toast('Please enter your email address.', 'error'); continue; }
+    if (usePassword) {
+      if (!asked.password) { toast('Enter your password.', 'error'); continue; }
+      try {
+        await signInWithPassword(email, asked.password);
+      } catch (err) {
+        toast(err.offline ? 'You\'re offline. Connect to the internet to sign in.' : err.message, 'error');
+        continue;
+      }
+      renderAccountButton();
+      await afterSignIn();
+      return;
+    }
     try {
       await sendSignInLink(email);
       break;
