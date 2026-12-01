@@ -37,8 +37,9 @@ test.describe('signed out', () => {
     await expect(saveState(page)).toHaveText('Saved on this device');
     await expect(page.locator('#directory .dir-item')).toHaveCount(1);
     await expect(page.locator('#directory .dir-signin')).toContainText('Sign in to save your program to your account');
+    await page.route('https://account.qstored.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>The account site</h1>' }));
     await page.click('[data-dir-signin]');
-    await expect(page.locator('.modal h2')).toHaveText('Sign in');
+    await page.waitForURL(/^https:\/\/account\.qstored\.org\/sign-in\?/);
   });
 
   test('keeps one program: New and Open ask to sign in or replace it', async ({ page }) => {
@@ -74,33 +75,34 @@ test.describe('signed out', () => {
 });
 
 test.describe('signing in', () => {
-  test('emails a link, and the link signs in and offers to add the program on this device', async ({ page }) => {
+  const accountSite = (page) => page.route('https://account.qstored.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>The account site</h1>' }));
+  /** Back from the sign-in page, signed in: the shared sign-in cookie it sets */
+  const backSignedIn = (context) => context.addCookies([{
+    name: 'qstored_session', domain: 'localhost', path: '/',
+    value: encodeURIComponent(JSON.stringify({ uid: 'u1', email: 'akela@example.com', refreshToken: 'refresh-1' })),
+  }]);
+
+  test('Sign in goes to the sign-in page every qStored app uses, which comes back here', async ({ page }) => {
+    await mockAccount(page);
+    errors = await openAccountApp(page);
+    await edit(page, 'Night hike');
+    await accountSite(page);
+    await page.click('#btnAccount');
+    await page.waitForURL(/^https:\/\/account\.qstored\.org\/sign-in\?/);
+    expect(new URL(page.url()).searchParams.get('return')).toBe('http://localhost:8765/');
+    // The program was saved before leaving
+    await page.goBack();
+    await page.waitForFunction(() => typeof state === 'object');
+    expect(await page.evaluate(() => state.rows[0].activity)).toBe('Night hike');
+  });
+
+  test('back signed in, it offers to add the program on this device', async ({ page, context }) => {
     const server = await mockAccount(page);
     errors = await openAccountApp(page);
     await edit(page, 'Night hike');
-
-    await page.click('#btnAccount');
-    // The email field looks like the app's other fields
-    const field = page.locator('#askInput');
-    await expect(field).toHaveAttribute('type', 'email');
-    const look = (sel) => page.locator(sel).first().evaluate((el) => {
-      const cs = getComputedStyle(el); return [cs.height, cs.borderTopWidth, cs.borderTopLeftRadius, cs.backgroundColor];
-    });
-    expect(await look('#askInput')).toEqual(await look('#sidebar input[type=text]'));
-    await page.fill('#askInput', 'not an email');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.toast.error')).toContainText('enter your email');
-    await page.fill('#askInput', 'akela@example.com');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.modal h2')).toHaveText("We've sent you a link");
-    const sent = JSON.parse(server.sent[0].body);
-    expect(sent).toMatchObject({ requestType: 'EMAIL_SIGNIN', email: 'akela@example.com', canHandleCodeInApp: true });
-    expect(sent.continueUrl).toBe('http://localhost:8765/');
-
-    // The link in the email comes back to the builder with a code
-    await page.goto('/?mode=signIn&oobCode=good-code&apiKey=test-key&lang=en');
+    await backSignedIn(context);
+    await page.goto('/');
     await expect(page.locator('.modal h2')).toHaveText('Add this program to your account?');
-    expect(page.url()).toBe('http://localhost:8765/');
     await page.click('.modal button:has-text("Add to my account")');
     await expect(saveState(page)).toHaveText('Saved to your account');
     await expect(page.locator('#btnAccount .avatar')).toHaveText('A');
@@ -115,12 +117,12 @@ test.describe('signing in', () => {
     expect(server.called('POST /programs')).toHaveLength(posts);
   });
 
-  test('a program left out stays on this device only, and can be added later', async ({ page }) => {
+  test('a program left out stays on this device only, and can be added later', async ({ page, context }) => {
     const server = await mockAccount(page);
     errors = await openAccountApp(page);
     await edit(page, 'Night hike');
-    await page.evaluate(() => localStorage.setItem('qstored.pendingEmail', 'akela@example.com'));
-    await page.goto('/?mode=signIn&oobCode=good-code');
+    await backSignedIn(context);
+    await page.goto('/');
     await page.click('.modal button:has-text("Not now")');
     await expect(saveState(page)).toHaveText('Saved on this device only');
     await edit(page, 'Day hike');
@@ -135,18 +137,15 @@ test.describe('signing in', () => {
     expect((await currentData(server, page)).rows[0].activity).toBe('Day hike');
   });
 
-  test('on another device, the link asks for the email, and opens the newest program in the account', async ({ page }) => {
+  test('on a new device, it opens the newest program in the account, adding nothing', async ({ page }) => {
     const server = await mockAccount(page, {
+      signedIn: true,
       programs: [
         program('older111', { ...EXAMPLE, branding: { ...EXAMPLE.branding, groupName: 'Older' } }, { updatedAt: '2026-01-01T00:00:00.000Z' }),
         program('newer222', EXAMPLE, { version: 4 }),
       ],
     });
-    errors = await openAccountApp(page, '/?mode=signIn&oobCode=good-code');
-    await expect(page.locator('.modal h2')).toHaveText('Finish signing in');
-    await page.fill('#askInput', 'akela@example.com');
-    await page.click('.modal .btn-primary');
-
+    errors = await openAccountApp(page, SIGN_IN_LINK);
     // The untouched starter program isn't added; the account's newest program is shown
     await expect.poll(() => page.evaluate(() => [library.current, state.branding.groupName])).toEqual(['newer222', EXAMPLE.branding.groupName]);
     await expect(page.locator('.modal-backdrop')).toBeHidden();
@@ -155,36 +154,14 @@ test.describe('signing in', () => {
     await expect(page.locator('#directory .dir-item')).toHaveCount(2);
   });
 
-  test('signing in with a password: a login password managers can fill, offered first after', async ({ page }) => {
-    const server = await mockAccount(page);
-    errors = await openAccountApp(page);
-    await page.click('#btnAccount');
-    await expect(page.locator('#askPassword')).toBeHidden();
-    await page.click('#btnAskPassword');
-    await expect(page.locator('.modal .btn-primary')).toHaveText('Sign in');
-    // Not marked for password managers to leave alone, as the builder's other fields are
-    await expect(page.locator('#askInput')).toHaveAttribute('autocomplete', 'username');
-    await expect(page.locator('#askPassword')).toHaveAttribute('autocomplete', 'current-password');
-    await expect(page.locator('#askPassword')).not.toHaveAttribute('data-lpignore', 'true');
-    await page.fill('#askInput', 'akela@example.com');
-    await page.fill('#askPassword', 'not-it');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.toast.error')).toContainText("That email and password don't match");
-    await expect(page.locator('#askPassword')).toBeVisible();   // asked again, still with the password
-    await expect(page.locator('#askInput')).toHaveValue('akela@example.com');
-    await page.fill('#askPassword', 'Baloo-sings-9');
-    await page.click('.modal .btn-primary');
-    await expect(page.locator('#btnAccount .avatar')).toHaveText('A');
-    expect(server.sent.filter((x) => x.url.includes('sendOobCode'))).toHaveLength(0);
-    expect(await page.evaluate(() => localStorage.getItem('qstored.method'))).toBe('password');
-  });
-
-  test('a used link says so, and stays signed out', async ({ page }) => {
+  test('a sign-in link emailed by the builder before goes on to the sign-in page to finish', async ({ page }) => {
     await mockAccount(page);
-    await page.addInitScript(() => localStorage.setItem('qstored.pendingEmail', 'akela@example.com'));
-    errors = await openAccountApp(page, '/?mode=signIn&oobCode=used-code');
-    await expect(page.locator('.toast.error')).toContainText('has been used or has run out');
-    await expect(page.locator('#btnAccount')).toHaveText('Sign in');
+    await accountSite(page);
+    errors = [];
+    await page.goto('/?mode=signIn&oobCode=good-code&apiKey=test-key');
+    await page.waitForURL(/^https:\/\/account\.qstored\.org\/sign-in\?/);
+    const to = new URL(page.url());
+    expect([to.searchParams.get('mode'), to.searchParams.get('oobCode'), to.searchParams.get('return')]).toEqual(['signIn', 'good-code', 'http://localhost:8765/']);
   });
 });
 
@@ -196,7 +173,7 @@ test.describe('one sign-in for every qStored site', () => {
     errors = await openAccountApp(page, SIGN_IN_LINK);
     await expect(page.locator('#btnAccount .avatar')).toBeVisible();
     expect(JSON.parse(decodeURIComponent((await sharedCookie(context)).value)))
-      .toEqual({ uid: 'u1', email: 'akela@example.com', refreshToken: 'refresh-1' });
+      .toMatchObject({ uid: 'u1', email: 'akela@example.com' });
     await page.click('#btnAccount');
     await page.click('#pSignOut');
     await expect(page.locator('#btnAccount')).toHaveText('Sign in');
@@ -244,80 +221,6 @@ test.describe('one sign-in for every qStored site', () => {
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(page.locator('#btnAccount')).toHaveText('Sign in');
     await expect.poll(() => page.evaluate(() => { try { return state.rows[0].activity; } catch { return null; } })).toBe('Night hike');
-  });
-});
-
-test.describe('Sign in with Microsoft', () => {
-  test('is offered only once it is switched on', async ({ page }) => {
-    await mockAccount(page);
-    errors = await openAccountApp(page);
-    await page.click('#btnAccount');
-    await expect(page.locator('.modal .btn-ms')).toHaveCount(0);
-  });
-
-  test('signs in with a Microsoft account, and offers to add the program on this device', async ({ page }) => {
-    const server = await mockAccount(page, { microsoft: true });
-    errors = await openAccountApp(page);
-    await edit(page, 'Night hike');
-    await page.click('#btnAccount');
-    await expect(page.locator('.modal .btn-ms')).toHaveText('Sign in with Microsoft');
-    await expect(page.locator('.modal-body')).toContainText('Sign in with your Microsoft account, get a link');
-    await page.click('.modal .btn-ms');
-    // Off to Microsoft and back: the page finishes signing in
-    await expect(page.locator('.modal h2')).toHaveText('Add this program to your account?');
-    expect(page.url()).toBe('http://localhost:8765/');
-    const start = JSON.parse(server.sent.find((s) => s.url.includes('createAuthUri')).body);
-    expect(start).toMatchObject({ providerId: 'microsoft.com', continueUri: 'http://localhost:8765/', customParameter: { prompt: 'select_account' } });
-    const finish = JSON.parse(server.sent.find((s) => s.url.includes('signInWithIdp')).body);
-    expect(finish).toMatchObject({ sessionId: 'session-ms', returnSecureToken: true });
-    expect(finish.requestUri).toContain('code=ms-code');
-    await page.click('.modal button:has-text("Add to my account")');
-    await expect(page.locator('#btnAccount .avatar')).toBeVisible();
-    await expect(saveState(page)).toHaveText('Saved to your account');
-    expect((await currentData(server, page)).rows[0].activity).toBe('Night hike');
-  });
-
-  test('cancelled at Microsoft, says so and stays signed out', async ({ page }) => {
-    const server = await mockAccount(page, { microsoft: true });
-    server.microsoft = 'cancel';
-    errors = await openAccountApp(page);
-    await page.click('#btnAccount');
-    await page.click('.modal .btn-ms');
-    await expect(page.locator('.toast.error')).toHaveText('Microsoft sign-in was cancelled.');
-    await expect(page.locator('#btnAccount')).toHaveText('Sign in');
-    expect(page.url()).toBe('http://localhost:8765/');
-  });
-
-  test('a Microsoft account with no email address is turned away', async ({ page }) => {
-    const server = await mockAccount(page, { microsoft: true });
-    server.microsoft = 'noemail';
-    errors = await openAccountApp(page);
-    await page.click('#btnAccount');
-    await page.click('.modal .btn-ms');
-    await expect(page.locator('.toast.error')).toContainText('no email address');
-    await expect(page.locator('#btnAccount')).toHaveText('Sign in');
-  });
-
-  test('an email that already has an account signs in by email link once, and Microsoft is linked to it', async ({ page }) => {
-    const server = await mockAccount(page, { microsoft: true });
-    server.microsoft = 'existing';
-    errors = await openAccountApp(page);
-    await page.click('#btnAccount');
-    await page.click('.modal .btn-ms');
-    await expect(page.locator('.modal h2')).toHaveText('Sign in with your email once');
-    await expect(page.locator('.modal-body')).toContainText('akela@example.com');
-    await page.click('.modal button:has-text("Email me a link")');
-    await expect(page.locator('.modal h2')).toHaveText("We've sent you a link");
-    expect(server.sent.some((s) => s.url.includes('sendOobCode') && s.body.includes('akela@example.com'))).toBe(true);
-    await page.click('.modal button:has-text("OK")');
-
-    // The link in the email: signs in, then links Microsoft with what Firebase gave back
-    await page.goto(SIGN_IN_LINK);
-    await expect.poll(() => server.linked).toBe(true);
-    await expect(page.locator('.toast', { hasText: 'Microsoft is linked' })).toBeVisible();
-    const link = JSON.parse(server.sent.filter((s) => s.url.includes('signInWithIdp')).pop().body);
-    expect(link).toMatchObject({ idToken: expect.stringMatching(/^token-/), pendingToken: 'pending-ms' });
-    expect(await page.evaluate(() => localStorage.getItem('qstored.linkMicrosoft'))).toBeNull();
   });
 });
 

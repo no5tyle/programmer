@@ -128,6 +128,15 @@ signed in), for the project **`qstored`** (number **560810336067**) and its depl
    unpublish, and remove the custom domain there. Keep the `_github-pages-challenge-no5tyle` TXT record: it stops
    anyone else's GitHub Pages site claiming a qstored.org address.
 
+## Signing in
+
+Signing in happens on the account site's sign-in page (`account.qstored.org/sign-in`), which every qStored app sends
+people to: **Sign in** here goes there, and they come back to the builder signed in, with an email link, a password
+or Microsoft. The programs on this device are saved first, and back signed in, the first sign-in on a device offers
+to add them to the account. Who's signed in is [qstored-shared](https://github.com/no5tyle/qstored-shared)'s session
+(`js/qs-session.js`, a copy, as is the app switcher: change them there and sync; CI checks they aren't edited
+here). Locally, set `signInPage` in `js/config.js` to the account site's local copy (`http://localhost:8767/sign-in`).
+
 ## Passwords
 
 Someone who signs in by email link (or Microsoft) can add a password on the account site (account.qstored.org,
@@ -139,10 +148,10 @@ card). It's Firebase's Email/Password provider, the one email links are part of,
 
 ## Sign in with Microsoft
 
-The sign-in box can offer **Sign in with Microsoft**
-above the email link, here and on account.qstored.org, internal.qstored.org and pinewood.qstored.org. It's off until it's set up, and
-then switched on with a repository variable. Firebase does the OAuth with Microsoft, through its REST API, so
-no script from Google or Microsoft is loaded (`startMicrosoftSignIn` in `js/account.js`).
+The sign-in page (on account.qstored.org) can offer **Sign in with Microsoft** above the email link. It's off until
+it's set up, and then switched on with a repository variable. Firebase does the OAuth with Microsoft, through its
+REST API, so no script from Google or Microsoft is loaded (`startMicrosoftSignIn` in qstored-account's
+`site/js/auth.js`).
 
 1. **Register qStored with Microsoft.** In the [Microsoft Entra admin center](https://entra.microsoft.com): *App
    registrations* → *New registration*.
@@ -151,20 +160,18 @@ no script from Google or Microsoft is loaded (`startMicrosoftSignIn` in `js/acco
      so work, school and personal Microsoft accounts all work.
    - *Redirect URI*: **Web**, and the address Firebase shows in step 2 (`https://qstored.firebaseapp.com/__/auth/handler`).
 
-   Then, under *Authentication*, add four more **Web** redirect URIs, one for each site, since each comes back
-   to itself: `https://program.qstored.org/`, `https://account.qstored.org/`, `https://internal.qstored.org/`
-   and `https://pinewood.qstored.org/login` (Pinewood comes back to its sign-in page).
+   Then, under *Authentication*, add one more **Web** redirect URI, `https://account.qstored.org/`: the sign-in page
+   every app uses is on the account site, and Microsoft comes back there.
    Under *Certificates & secrets*, make a **New client secret** and copy its *Value*; the *Overview* has the
    *Application (client) ID*.
 2. **Turn it on in Firebase.** Firebase console (project `qstored`) → *Authentication* → *Sign-in method* → *Add new
    provider* → **Microsoft**: switch it on, paste the client ID and secret, and save.
 3. **Keep one account per email** (*Authentication* → *Settings* → *User account linking*: *Link accounts that use
    the same email*, which is the default), so a leader's email link and Microsoft sign-ins share their programs.
-4. **Try it before anyone else sees it.** On program.qstored.org, open the browser's console, run
-   `ACCOUNT.microsoftSignIn = true`, then *Sign in*: the button is there for you alone, until the page is reloaded.
-5. **Switch it on:** set the variable `MICROSOFT_SIGN_IN` to `true` in this repository, qstored-account,
-   qstored-internal and pinewood-control (Settings → Secrets and variables → Actions → Variables), and re-run
-   each one's latest publish or deploy.
+4. **Try it before anyone else sees it.** On account.qstored.org/sign-in, open the browser's console, run
+   `CONFIG.microsoftSignIn = true; showSignIn()`: the button is there for you alone, until the page is reloaded.
+5. **Switch it on:** set the variable `MICROSOFT_SIGN_IN` to `true` in qstored-account (Settings → Secrets and
+   variables → Actions → Variables), and re-run its latest deploy. It's the only app with a sign-in of its own.
 
 **An organisation's Microsoft 365 may ask for approval.** Many organisations only let their people sign in to apps from a
 *verified publisher*, or that an administrator has approved. If a leader sees *Need admin approval*, either:

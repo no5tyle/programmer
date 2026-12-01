@@ -14,8 +14,9 @@ test('the menu has Sign in, then Account and Sign out', async ({ page }) => {
   errors = await openAccountApp(page);
   await page.click('#mMenu');
   await expect(page.locator('[data-m="programs"]')).toContainText('Sign in to save it to your account');
+  await page.route('https://account.qstored.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>The account site</h1>' }));
   await page.click('[data-m="signin"]');
-  await expect(page.locator('.modal h2')).toHaveText('Sign in');
+  await page.waitForURL(/^https:\/\/account\.qstored\.org\/sign-in\?/);
 });
 
 test('signed in, the menu opens the qStored account site', async ({ page, context }) => {
