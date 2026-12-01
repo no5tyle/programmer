@@ -1,11 +1,17 @@
+/* qstored-shared 242bd71+changes · no5tyle.css · sha256:ecf5023196fe8c1d · a copy: change it in no5tyle/qstored-shared, then run its scripts/sync.mjs */
 /*
-  no5tyle's shared look: a copy of https://no5tyle.github.io/shared/no5tyle.css (as it was on 24 November 2026),
-  kept here so the builder loads no stylesheet from GitHub Pages, as Pinewood Control keeps one too. When the
-  shared file changes, copy it here again. The colours, rounding, glass and type; css/app.css comes after it.
+  no5tyle's shared look: the colours, rounding, glass and type that Beacon, the Program Builder,
+  Snag Calc and this homepage all use. Each app links this file first and keeps only its own extras in
+  its own stylesheet:
+
+    <link rel="stylesheet" href="https://no5tyle.github.io/shared/no5tyle.css">
 
   Apple's system colours (iOS 26, Liquid Glass): a grouped grey background with white content on it,
   one blue tint for controls, capsule buttons, rounded fields, rounder cards. Dark mode follows the
   device on screen; printing always uses the light colours.
+
+  Changing a value here changes every app the next time it's opened, so add new names rather than
+  changing what an existing one means.
 */
 :root {
   color-scheme: light dark;
