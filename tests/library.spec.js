@@ -211,8 +211,8 @@ test('without the Group plan, terms with no program yet can\'t be started, and t
 test('not in a group: no group in the menu, no move button, and no term tabs', async ({ page }) => {
   await open(page, { groups: [], programs: [program('prog1111', EXAMPLE, { version: 3 })] });
   await expect(page.locator('#btnDirMove')).toBeHidden();
-  await page.click('#btnAccount');
-  await expect(page.locator('[data-group-site]')).toHaveCount(0);
+  await page.click('qs-frame .qf-me summary');
+  await expect(page.locator('qs-frame .qf-panel .qf-label')).toHaveText(['Account', 'Sign out']);   // no group's site
   await expect(page.locator('.term-tab')).toHaveCount(0);
 });
 

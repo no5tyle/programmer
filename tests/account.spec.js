@@ -15,7 +15,8 @@ test.afterEach(() => { expect(errors, 'browser errors').toEqual([]); });
 
 test('with no account settings, there is no Sign in and programs stay in the browser', async ({ page }) => {
   errors = await openApp(page);
-  await expect(page.locator('#btnAccount')).toBeHidden();
+  await expect(page.locator('qs-frame .qf-signin')).toHaveCount(0);
+  await expect(page.locator('qs-frame .qf-me')).toHaveCount(0);
   await expect(saveState(page)).toHaveText('All changes saved');
   await expect(page.locator('#dirWhere')).toHaveText('In this browser');
   await expect(page.locator('[data-dir-signin]')).toHaveCount(0);
@@ -32,7 +33,7 @@ test.describe('signed out', () => {
   });
 
   test('says the program is saved on this device, and offers Sign in', async ({ page }) => {
-    await expect(page.locator('#btnAccount')).toHaveText('Sign in');
+    await expect(page.locator('qs-frame .qf-signin')).toHaveText('Sign in');
     await edit(page, 'Night hike');
     await expect(saveState(page)).toHaveText('Saved on this device');
     await expect(page.locator('#directory .dir-item')).toHaveCount(1);
@@ -87,7 +88,7 @@ test.describe('signing in', () => {
     errors = await openAccountApp(page);
     await edit(page, 'Night hike');
     await accountSite(page);
-    await page.click('#btnAccount');
+    await page.click('qs-frame .qf-signin');
     await page.waitForURL(/^https:\/\/account\.qstored\.org\/sign-in\?/);
     expect(new URL(page.url()).searchParams.get('return')).toBe('http://localhost:8765/');
     // The program was saved before leaving
@@ -105,14 +106,14 @@ test.describe('signing in', () => {
     await expect(page.locator('.modal h2')).toHaveText('Add this program to your account?');
     await page.click('.modal button:has-text("Add to my account")');
     await expect(saveState(page)).toHaveText('Saved to your account');
-    await expect(page.locator('#btnAccount .avatar')).toHaveText('A');
+    await expect(page.locator('qs-frame .qf-me summary')).toHaveText('AE');
     expect(server.live()).toHaveLength(1);
     expect((await currentData(server, page)).rows[0].activity).toBe('Night hike');
 
     // Still signed in after a reload, with nothing sent again
     const posts = server.called('POST /programs').length;
     await page.reload();
-    await expect(page.locator('#btnAccount .avatar')).toBeVisible();
+    await expect(page.locator('qs-frame .qf-me summary')).toBeVisible();
     await expect(saveState(page)).toHaveText('Saved to your account');
     expect(server.called('POST /programs')).toHaveLength(posts);
   });
@@ -171,12 +172,12 @@ test.describe('one sign-in for every qStored site', () => {
   test('signing in here shares the sign-in, and signing out ends it everywhere', async ({ page, context }) => {
     await mockAccount(page, { signedIn: true });
     errors = await openAccountApp(page, SIGN_IN_LINK);
-    await expect(page.locator('#btnAccount .avatar')).toBeVisible();
+    await expect(page.locator('qs-frame .qf-me summary')).toBeVisible();
     expect(JSON.parse(decodeURIComponent((await sharedCookie(context)).value)))
       .toMatchObject({ uid: 'u1', email: 'akela@example.com' });
-    await page.click('#btnAccount');
-    await page.click('#pSignOut');
-    await expect(page.locator('#btnAccount')).toHaveText('Sign in');
+    await page.click('qs-frame .qf-me summary');
+    await page.click('#qfSignOut');
+    await expect(page.locator('qs-frame .qf-signin')).toHaveText('Sign in');
     expect(await sharedCookie(context)).toBeUndefined();
   });
 
@@ -187,7 +188,7 @@ test.describe('one sign-in for every qStored site', () => {
       value: encodeURIComponent(JSON.stringify({ uid: 'u1', email: 'akela@example.com', refreshToken: 'refresh-1' })),
     }]);
     errors = await openAccountApp(page);
-    await expect(page.locator('#btnAccount .avatar')).toHaveText('A');
+    await expect(page.locator('qs-frame .qf-me summary')).toHaveText('AE');
     await expect.poll(() => page.evaluate(() => library.current)).toBe('acct1111');
     await expect(page.locator('#dirWhere')).toHaveText('In your account');
     expect(server.called('POST /programs')).toEqual([]);
@@ -215,11 +216,11 @@ test.describe('one sign-in for every qStored site', () => {
   test('signed out on another qStored site, the programs here stay', async ({ page, context }) => {
     await mockAccount(page, { signedIn: true });
     errors = await openAccountApp(page, SIGN_IN_LINK);
-    await expect(page.locator('#btnAccount .avatar')).toBeVisible();
+    await expect(page.locator('qs-frame .qf-me summary')).toBeVisible();
     await edit(page, 'Night hike');
     await context.clearCookies();
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(page.locator('#btnAccount')).toHaveText('Sign in');
+    await expect(page.locator('qs-frame .qf-signin')).toHaveText('Sign in');
     await expect.poll(() => page.evaluate(() => { try { return state.rows[0].activity; } catch { return null; } })).toBe('Night hike');
   });
 });
@@ -454,24 +455,24 @@ test.describe('signed in', () => {
 
   test('Account, under the initials, opens the qStored account site', async ({ page, context }) => {
     await open(page);
-    await page.click('#btnAccount');
-    await expect(page.locator('#popover')).toContainText('akela@example.com');
-    await expect(page.locator('#popover .menu button')).toHaveText(['Account', 'Sign out']);
+    await page.click('qs-frame .qf-me summary');
+    await expect(page.locator('qs-frame .qf-panel')).toContainText('akela@example.com');
+    await expect(page.locator('qs-frame .qf-panel .qf-label')).toHaveText(['Account', 'Sign out']);
     // At its foot, the version: the commit this copy was built from
-    await expect(page.locator('#popover .pop-version')).toHaveText('Version abc1234');
+    await expect(page.locator('qs-frame .qf-version')).toHaveText('Version abc1234');
     await context.route('https://account.qstored.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>account</p>' }));
-    const [tab] = await Promise.all([context.waitForEvent('page'), page.click('#pAccount')]);
+    const [tab] = await Promise.all([context.waitForEvent('page'), page.click('#qfAccount')]);
     await tab.waitForLoadState();
     expect(tab.url()).toBe('https://account.qstored.org/');
-    await expect(page.locator('#popover')).toBeHidden();
+    await expect(page.locator('qs-frame .qf-panel')).toBeHidden();
   });
 
   test('a name changed at the account site shows in the initial', async ({ page }) => {
     const server = await open(page);
-    await expect(page.locator('#btnAccount .avatar')).toHaveText('A');
+    await expect(page.locator('qs-frame .qf-me summary')).toHaveText('AE');
     server.name = 'Baloo';
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));   // coming back to the page catches up
-    await expect(page.locator('#btnAccount .avatar')).toHaveText('B');
+    await expect(page.locator('qs-frame .qf-me summary')).toHaveText('B');
   });
 
   test('Help gives the support address', async ({ page }) => {
@@ -482,9 +483,9 @@ test.describe('signed in', () => {
 
   test('Sign out clears this device, leaving none open and a way to start one', async ({ page }) => {
     await open(page);
-    await page.click('#btnAccount');
-    await page.click('#pSignOut');
-    await expect(page.locator('#btnAccount')).toHaveText('Sign in');
+    await page.click('qs-frame .qf-me summary');
+    await page.click('#qfSignOut');
+    await expect(page.locator('qs-frame .qf-signin')).toHaveText('Sign in');
     await page.waitForFunction(() => typeof state === 'object' && typeof library === 'object');
     expect(await page.evaluate(() => [library.items.length, library.current, localStorage.getItem('qstored.session'),
       localStorage.getItem('scoutProgramBuilder.program.prog1111')])).toEqual([0, null, null, null]);
@@ -498,11 +499,11 @@ test.describe('signed in', () => {
     server.offline = true;
     await edit(page, 'Not uploaded');
     await expect(saveState(page)).toContainText('Offline');
-    await page.click('#btnAccount');
-    await page.click('#pSignOut');
+    await page.click('qs-frame .qf-me summary');
+    await page.click('#qfSignOut');
     await expect(page.locator('.modal-body')).toContainText("isn't in your account yet");
     await page.click('.modal button:has-text("Cancel")');
-    await expect(page.locator('#btnAccount .avatar')).toBeVisible();
+    await expect(page.locator('qs-frame .qf-me summary')).toBeVisible();
   });
 
   test('a sign-in that is no longer good asks to sign in again, keeping the program here', async ({ page }) => {
@@ -510,7 +511,7 @@ test.describe('signed in', () => {
     server.rejectTokens = true;
     await edit(page, 'Kept');
     await expect(page.locator('.toast.error')).toContainText('sign in again');
-    await expect(page.locator('#btnAccount')).toHaveText('Sign in');
+    await expect(page.locator('qs-frame .qf-signin')).toHaveText('Sign in');
     expect(await page.evaluate(() => state.rows[0].activity)).toBe('Kept');
   });
 
