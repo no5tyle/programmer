@@ -4,6 +4,7 @@
  *
  * The published site's values are filled in when it's built (.github/workflows/pages.yml), from the
  * repository's variables, so no address or key is written into the code:
+ *   version          the commit it was built from (its first 7 characters), shown at the foot of the account menu
  *   apiBase          the API, e.g. https://api.qstored.org
  *   firebaseApiKey   the Firebase project's web API key (it identifies the project; it isn't a secret)
  *   supportEmail     shown in Help
