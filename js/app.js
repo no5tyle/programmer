@@ -2998,13 +2998,15 @@ async function importCsv(text, fileName) {
  * PDF then prints correctly from the share menu (AirPrint rotates it to fit the paper).
  */
 const PDF_LIBS = [
-  'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+  // This site's copy, changed so text is drawn where it sits in its cell in every browser (see its first lines)
+  '/js/vendor/html2canvas-1.4.1.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
 ];
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {
-    if ([...document.scripts].some((s) => s.src === src && s.dataset.loaded)) { resolve(); return; }
+    const url = new URL(src, location.href).href;
+    if ([...document.scripts].some((s) => s.src === url && s.dataset.loaded)) { resolve(); return; }
     const s = document.createElement('script');
     s.src = src;
     s.onload = () => { s.dataset.loaded = '1'; resolve(); };
