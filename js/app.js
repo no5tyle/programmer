@@ -3050,12 +3050,17 @@ async function buildPdf() {
   const scale = 3;   // about 290 dpi on A4
   const canvas = await window.html2canvas(sheet, {
     scale, backgroundColor: '#ffffff', logging: false, useCORS: true, windowWidth: 1600, windowHeight: 1200,
-    onclone(doc) {
+    async onclone(doc) {
       inlineStyles(doc);
       doc.body.classList.remove('mobile', 'm-preview');
       const p = doc.querySelector('#paper');
       p.style.transform = 'none';
       doc.querySelector('#sheet').classList.add('capture');
+      // The copy's fonts loaded before it's measured: html2canvas places each line of text by the font's measurements
+      // in the copy, and with the web font still loading there, by the fallback font's, which sits it lower in its cell
+      await Promise.all([...document.fonts].filter((f) => f.status === 'loaded')
+        .map((f) => doc.fonts.load(`${f.style} ${f.weight} 16px "${f.family.replace(/"/g, '')}"`).catch(() => null)));
+      await doc.fonts.ready;
     },
   });
 
