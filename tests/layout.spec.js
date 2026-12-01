@@ -151,7 +151,8 @@ test.describe('the programs directory', () => {
     await mockAccount(page);
     errors = await openAccountApp(page);
     await expect(page.locator('#dirWhere')).toHaveText('On this device');
+    await page.route('https://account.qstored.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>The account site</h1>' }));
     await page.click('[data-dir-signin]');
-    await expect(page.locator('.modal h2')).toHaveText('Sign in');
+    await page.waitForURL(/^https:\/\/account\.qstored\.org\/sign-in\?/);
   });
 });

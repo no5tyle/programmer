@@ -40,6 +40,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: The shared files (from no5tyle/qstored-shared) haven't been edited here
+        run: node scripts/check-shared.mjs
       - run: npx playwright install --with-deps chromium
       - name: Test the built site
         run: npx playwright test

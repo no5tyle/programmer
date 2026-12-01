@@ -8,7 +8,7 @@ const CORS = {
   'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type,if-match',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE', 'Access-Control-Expose-Headers': 'ETag',
 };
-const SIGN_IN_LINK = '/?mode=signIn&oobCode=good-code';
+const SIGN_IN_LINK = '/';   // back from the sign-in page, signed in (mockAccount's signedIn sets the shared cookie)
 const SESSION = { uid: 'u1', email: 'akela@example.com', idToken: 'token-1', refreshToken: 'refresh-1' };
 
 /** A program as the account holds it. */
@@ -82,11 +82,15 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
     called(prefix) { return this.calls.filter((c) => c.startsWith(prefix) && (!/\/live\b/.test(c) || /\/live\b/.test(prefix))); },
   };
 
-  await page.addInitScript(([api, email, microsoft]) => {
-    window.QSTORED_CONFIG = { version: 'abc1234', apiBase: api, firebaseApiKey: 'test-key', supportEmail: 'help@example.com', syncGap: 30, retryGap: 150, microsoftSignIn: microsoft };
-    // signedIn: the test opens the app from a sign-in link (SIGN_IN_LINK), as a leader would arrive
-    if (email && !localStorage.getItem('qstored.session')) localStorage.setItem('qstored.pendingEmail', email);
-  }, [API, signedIn ? SESSION.email : null, microsoft]);
+  await page.addInitScript(([api, signedIn, session]) => {
+    window.QSTORED_CONFIG = { version: 'abc1234', apiBase: api, firebaseApiKey: 'test-key', supportEmail: 'help@example.com', syncGap: 30, retryGap: 150 };
+    // signedIn: the test arrives back from the sign-in page signed in (SIGN_IN_LINK), as a leader would: the shared
+    // sign-in cookie is set, once (signing out later stays signed out)
+    if (signedIn && !sessionStorage.getItem('qstored.test.arrived')) {
+      sessionStorage.setItem('qstored.test.arrived', '1');
+      document.cookie = `qstored_session=${encodeURIComponent(JSON.stringify({ uid: session.uid, email: session.email, refreshToken: session.refreshToken }))}; Path=/`;
+    }
+  }, [API, signedIn, SESSION]);
 
   const json = (route, status, body, headers = {}) => route.fulfill({
     status, headers: { ...CORS, ...headers }, contentType: 'application/json', body: JSON.stringify(body),

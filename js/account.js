@@ -21,11 +21,7 @@ const ACCOUNT = Object.assign({
 }, window.QSTORED_CONFIG);
 
 const SESSION_KEY = 'qstored.session';              // { uid, email, idToken, refreshToken, expiresAt }
-const PENDING_EMAIL_KEY = 'qstored.pendingEmail';   // the address a sign-in link was sent to, from this browser
-const METHOD_KEY = 'qstored.method';                // 'password' once someone signs in with one here: offered first
 const ME_KEY = 'qstored.me';                        // the last GET /me, for limits while offline
-const IDP_KEY = 'qstored.idp';                      // { sessionId, at, link }: a Microsoft sign-in under way
-const LINK_KEY = 'qstored.linkMicrosoft';           // { email, pendingToken, at }: Microsoft to link after an email link
 
 /*
  * A signed-in leader's library items carry a few extra fields:
@@ -46,7 +42,6 @@ let syncing = false;
 let syncAgain = false;
 let syncTimer = null;
 let lastSync = 0;
-let refreshing = null;   // one token refresh at a time
 let settingUp = false;   // just signed in: nothing is sent until the leader has said what to add
 let loadingPrograms = false;   // the account's programs on their way (arriving, or another group): the list says so, not "none"
 /** Whether the programs list is still waiting for the account's programs. */
@@ -65,134 +60,31 @@ function saveLibrary() {
 const offlineError = () => Object.assign(new Error('offline'), { offline: true });
 const authError = () => Object.assign(new Error('signed out'), { auth: true });
 
-/* ---------------------------------------------------------------- Firebase sign-in (its REST API; no script to load) */
-
-function firebaseUrl(service, path) {
-  const base = ACCOUNT.authEmulatorHost ? `http://${ACCOUNT.authEmulatorHost}/${service}` : `https://${service}`;
-  return `${base}${path}?key=${encodeURIComponent(ACCOUNT.firebaseApiKey)}`;
-}
-
-async function firebaseCall(service, path, body, form = false) {
-  let res;
-  try {
-    res = await fetch(firebaseUrl(service, path), {
-      method: 'POST',
-      headers: { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' },
-      body: form ? new URLSearchParams(body).toString() : JSON.stringify(body),
-    });
-  } catch { throw offlineError(); }
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    if (res.status >= 500) throw offlineError();
-    throw Object.assign(new Error(json.error?.message || 'Sign-in failed'), { code: String(json.error?.message || '') });
-  }
-  return json;
-}
-
-/** Emails the sign-in link. It comes back to this page with the code in its address. */
-function sendSignInLink(email) {
-  return firebaseCall('identitytoolkit.googleapis.com', '/v1/accounts:sendOobCode', {
-    requestType: 'EMAIL_SIGNIN', email, continueUrl: location.origin + location.pathname, canHandleCodeInApp: true,
-  });
-}
-
-async function signInWithLink(email, oobCode) {
-  const r = await firebaseCall('identitytoolkit.googleapis.com', '/v1/accounts:signInWithEmailLink', { email, oobCode });
-  setSession({
-    uid: r.localId, email: r.email || email, idToken: r.idToken, refreshToken: r.refreshToken,
-    expiresAt: Date.now() + (+r.expiresIn || 3600) * 1000,
-  });
-}
+/* ---------------------------------------------------------------- the sign-in (qstored-shared's session) */
 
 /*
- * A password as well as the email link: added on the account site (account.qstored.org) once signed in by link or
- * Microsoft, then usable on any qStored site. Nobody makes an account with one (the API turns unconfirmed ones away).
+ * Signing in happens on the account site's sign-in page (account.qstored.org/sign-in), which every qStored app sends
+ * people to and which brings them back here signed in, with an email link, a password or Microsoft. Who's signed in,
+ * shared with every qStored site by a cookie on qstored.org, and their tokens are qstored-shared's session
+ * (js/qs-session.js, a copy: change it there). `session` mirrors it, for the code here that reads it.
  */
-const ACCOUNT_SITE = 'https://account.qstored.org/';
-
-async function signInWithPassword(email, password) {
-  let r;
-  try {
-    r = await firebaseCall('identitytoolkit.googleapis.com', '/v1/accounts:signInWithPassword', { email, password, returnSecureToken: true });
-  } catch (err) {
-    if (err.offline) throw err;
-    const code = err.code || '';
-    const message = /^(INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL|MISSING_PASSWORD)/.test(code)
-      ? "That email and password don't match. No password yet? Sign in with an email link, then add one on your account page."
-      : code.startsWith('TOO_MANY_ATTEMPTS') ? 'Too many tries. Wait a few minutes, or sign in with an email link.'
-        : code.startsWith('USER_DISABLED') ? 'This account has been turned off. Contact us if that seems wrong.'
-          : /^(OPERATION_NOT_ALLOWED|PASSWORD_LOGIN_DISABLED)/.test(code) ? "Signing in with a password isn't turned on yet. Use an email link."
-            : "You couldn't be signed in. Try again, or use an email link.";
-    throw Object.assign(new Error(message), { shown: true, code });
-  }
-  try { localStorage.setItem(METHOD_KEY, 'password'); } catch { /* offered the link first next time */ }
-  setSession({ uid: r.localId, email: r.email || email, idToken: r.idToken, refreshToken: r.refreshToken, expiresAt: Date.now() + (+r.expiresIn || 3600) * 1000 });
-}
+const auth = qsSession.createSession({
+  prefix: 'qstored', firebaseApiKey: ACCOUNT.firebaseApiKey, authEmulatorHost: ACCOUNT.authEmulatorHost,
+  ...(ACCOUNT.signInPage ? { signInPage: ACCOUNT.signInPage } : {}),
+});
+session = auth.current();
 
 /** Signs in (or out, with null) here and on every other qStored site. */
 function setSession(next) {
-  keepSession(next ? { ...next, shared: true } : null);
-  if (session) writeShared(session); else clearShared();
+  auth.set(next);
+  session = auth.current();
 }
 
-function keepSession(next) {
-  session = next;
-  try {
-    if (next) localStorage.setItem(SESSION_KEY, JSON.stringify(next));
-    else localStorage.removeItem(SESSION_KEY);
-  } catch { /* signed in for this visit only */ }
-}
-
-/*
- * One sign-in for every qStored site: signing in on any of them signs you in on all, and signing out on one
- * signs you out of all. Each site's storage is its own, so the sign-in is also kept in a cookie on
- * qstored.org, which every qstored.org site can read: { uid, email, refreshToken }. A site takes it up when
- * it opens, when its tab is shown again, and before it calls the API; each makes its own short-lived token
- * from it. Locally (not on qstored.org) the cookie is this host's only. The same code is in each qStored
- * site; change them together.
- */
-const SHARED_COOKIE = 'qstored_session';
-const SHARED_DAYS = 90;   // signed out after this long without opening any qStored site
-
-function sharedAttrs() {
-  const domain = /(^|\.)qstored\.org$/.test(location.hostname) ? '; Domain=qstored.org' : '';
-  return `; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}${domain}`;
-}
-
-function readShared() {
-  const m = document.cookie.match(/(?:^|;\s*)qstored_session=([^;]*)/);
-  if (!m) return null;
-  try {
-    const v = JSON.parse(decodeURIComponent(m[1]));
-    return v && typeof v.uid === 'string' && typeof v.refreshToken === 'string' ? v : null;
-  } catch { return null; }
-}
-
-function writeShared(s) {
-  const value = encodeURIComponent(JSON.stringify({ uid: s.uid, email: s.email, refreshToken: s.refreshToken }));
-  document.cookie = `${SHARED_COOKIE}=${value}; Max-Age=${SHARED_DAYS * 86400}${sharedAttrs()}`;
-}
-
-function clearShared() { document.cookie = `${SHARED_COOKIE}=; Max-Age=0${sharedAttrs()}`; }
-
-/**
- * Brings this site's sign-in into line with the shared one. Answers 'same', 'out' (signed out on another
- * site) or 'in' (signed in on another site, maybe as someone else).
- */
+/** Brings this site's sign-in into line with the shared one: 'same', 'out' (signed out elsewhere) or 'in'. */
 function syncShared() {
-  const shared = readShared();
-  if (!shared) {
-    if (session?.shared) { keepSession(null); return 'out'; }
-    // Signed in here before sign-ins were shared: share it
-    if (session) setSession(session);
-    return 'same';
-  }
-  if (session?.uid === shared.uid) {
-    if (session.refreshToken !== shared.refreshToken || !session.shared) keepSession({ ...session, refreshToken: shared.refreshToken, shared: true });
-    return 'same';
-  }
-  keepSession({ uid: shared.uid, email: shared.email || '', refreshToken: shared.refreshToken, idToken: '', expiresAt: 0, shared: true });
-  return 'in';
+  const r = auth.sync();
+  session = auth.current();
+  return r;
 }
 
 /** A token the API will accept, renewed when it's about to run out. */
@@ -200,20 +92,16 @@ async function idToken(force = false) {
   // Signed in or out on another qStored site since this page looked: start again with that
   if (accountsOn() && syncShared() !== 'same') { accountLeaving = true; location.reload(); throw authError(); }
   if (!session) throw authError();
-  if (!force && session.expiresAt - Date.now() > 60000) return session.idToken;
-  refreshing ||= (async () => {
-    try {
-      const r = await firebaseCall('securetoken.googleapis.com', '/v1/token',
-        { grant_type: 'refresh_token', refresh_token: session.refreshToken }, true);
-      setSession({ ...session, idToken: r.id_token, refreshToken: r.refresh_token, expiresAt: Date.now() + (+r.expires_in || 3600) * 1000 });
-    } catch (err) {
-      if (err.offline) throw err;
-      sessionEnded();
-      throw authError();
-    } finally { refreshing = null; }
-  })();
-  await refreshing;
-  return session.idToken;
+  try {
+    return await auth.idToken(force);
+  } catch (err) {
+    if (err.code === 'offline') throw offlineError();
+    // Firebase refused it: signed out here and on every qStored site
+    const was = session;
+    session = auth.current();
+    if (was) { renderAccountButton(); refreshSaveState(); toast('Please sign in again to keep saving to your account.', 'error'); }
+    throw authError();
+  }
 }
 
 /** The sign-in is no longer good (signed out elsewhere, or the account was deleted). The programs here stay. */
@@ -924,126 +812,16 @@ async function addHeldToAccount(id) {
 
 const validEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
-function policyLinks() {
-  const links = [ACCOUNT.privacyUrl && `<a href="${esc(ACCOUNT.privacyUrl)}" target="_blank" rel="noopener">Privacy</a>`,
-    ACCOUNT.termsUrl && `<a href="${esc(ACCOUNT.termsUrl)}" target="_blank" rel="noopener">Terms of use</a>`].filter(Boolean);
-  return links.length ? `<p class="hint">${links.join(' · ')}</p>` : '';
-}
-
-/** A box with one field. Answers what was typed, or null. Enter presses the main button. */
-function askFor({ title, body, label, type = 'text', value = '', button }) {
-  const done = modal({
-    title,
-    body: `${body}<label class="field"><span>${esc(label)}</span><input type="${type}" id="askInput" value="${esc(value)}" autocomplete="${type === 'email' ? 'email' : 'off'}"></label>`,
-    buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' }, { label: button, value: 'ok', cls: 'btn-primary' }],
-  });
-  const input = $('#askInput');
-  input.focus(); input.select();
-  input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#modal .btn-primary').click(); } };
-  return done.then((choice) => (choice === 'ok' ? input.value.trim() : null));
-}
-
-const MS_LOGO = '<svg class="ms-logo" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>';
-
 /**
- * The sign-in box: Sign in with Microsoft (when it's on), an email link, or a password. Answers { email, password }
- * (no password: email a link), 'microsoft' or null.
+ * Sign in: off to the sign-in page every qStored app uses, which brings them back to this page signed in. The
+ * programs here are saved first; back signed in, the first sign-in on this device offers to add them to the account
+ * (afterSignIn, from accountInit).
  */
-function askSignIn(email, usePassword) {
-  const microsoft = ACCOUNT.microsoftSignIn;
-  let withPassword = usePassword;
-  const done = modal({
-    title: 'Sign in',
-    body: `<div data-login><p>Save your programs to your account, to use on any device. ${microsoft
-      ? 'Sign in with your Microsoft account, get a link to sign in by email, or use your password if you\'ve added one.'
-      : 'Enter your email and we\'ll send you a link to sign in, or use your password if you\'ve added one.'}</p>
-      ${microsoft ? `<button class="btn btn-ms" type="button" data-i="2">${MS_LOGO}Sign in with Microsoft</button>
-        <div class="or"><span>or with your email</span></div>` : ''}
-      <label class="field"><span>Email</span><input type="email" id="askInput" name="username" value="${esc(email)}" autocomplete="username"></label>
-      <label class="field" id="askPasswordField"><span>Password</span><input type="password" id="askPassword" autocomplete="current-password"></label>
-      <button class="btn btn-text" type="button" id="btnAskPassword"></button>
-      <p class="hint" id="askPasswordHint">Forgotten it, or never added one? Use an email link instead, then set a password on your <a href="${ACCOUNT_SITE}" target="_blank" rel="noopener">account page</a>.</p>
-      ${policyLinks()}</div>`,
-    buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' }, { label: 'Email me a link', value: 'ok', cls: 'btn-primary' },
-      { label: 'Sign in with Microsoft', value: 'microsoft', inBody: true }],
-  });
-  const input = $('#askInput'), pw = $('#askPassword');
-  const show = () => {
-    $('#askPasswordField').hidden = !withPassword;
-    $('#askPasswordHint').hidden = !withPassword;
-    $('#btnAskPassword').textContent = withPassword ? 'Email me a link instead' : 'Sign in with a password';
-    $('#modal .btn-primary').textContent = withPassword ? 'Sign in' : 'Email me a link';
-  };
-  show();
-  $('#btnAskPassword').onclick = () => { withPassword = !withPassword; show(); (withPassword && input.value ? pw : input).focus(); };
-  if (!microsoft || email) { (withPassword && email ? pw : input).focus(); }
-  const enter = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#modal .btn-primary').click(); } };
-  input.onkeydown = enter; pw.onkeydown = enter;
-  return done.then((choice) => (choice === 'ok' ? { email: input.value.trim(), password: withPassword ? pw.value : null } : choice));
-}
-
-async function openSignIn() {
+function openSignIn() {
   closePopover();
-  let email = '';
-  let usePassword = (() => { try { return localStorage.getItem(METHOD_KEY) === 'password'; } catch { return false; } })();
-  for (;;) {
-    const asked = await askSignIn(email, usePassword);
-    if (asked === null) return;
-    if (asked === 'microsoft') { await startMicrosoftSignIn(); return; }
-    email = asked.email;
-    usePassword = asked.password != null;
-    if (!validEmail(email)) { toast('Please enter your email address.', 'error'); continue; }
-    if (usePassword) {
-      if (!asked.password) { toast('Enter your password.', 'error'); continue; }
-      try {
-        await signInWithPassword(email, asked.password);
-      } catch (err) {
-        toast(err.offline ? 'You\'re offline. Connect to the internet to sign in.' : err.message, 'error');
-        continue;
-      }
-      renderAccountButton();
-      await afterSignIn();
-      return;
-    }
-    try {
-      await sendSignInLink(email);
-      break;
-    } catch (err) {
-      toast(err.offline ? 'You\'re offline. Connect to the internet to sign in.' : 'The link couldn\'t be sent. Check the address and try again.', 'error');
-    }
-  }
-  try { localStorage.setItem(PENDING_EMAIL_KEY, email); } catch { /* they'll be asked for it again */ }
-  await modal({
-    title: 'We\'ve sent you a link',
-    body: `<p>Open the email sent to <strong>${esc(email)}</strong> and tap the link in it. That signs you in, on this device or another.</p>
-      <p class="hint">Nothing there after a minute? Look in your spam folder, or try again.</p>`,
-    buttons: [{ label: 'OK', value: null, cls: 'btn-primary' }],
-  });
-}
-
-/** The page was opened from a sign-in link: finish signing in. */
-async function completeSignIn(oobCode) {
-  history.replaceState(null, '', location.pathname);
-  let email = localStorage.getItem(PENDING_EMAIL_KEY) || '';
-  if (!email) {
-    // Opened on a different device from the one that asked for the link
-    email = await askFor({
-      title: 'Finish signing in', body: '<p>Enter the email address the link was sent to.</p>',
-      label: 'Email', type: 'email', button: 'Sign in',
-    });
-    if (!email) return;
-  }
-  try {
-    await signInWithLink(email, oobCode);
-  } catch (err) {
-    toast(err.offline ? 'You\'re offline. Open the link again when you\'re connected.'
-      : 'That link has been used or has run out. Press Sign in to get a new one.', 'error');
-    return;
-  }
-  try { localStorage.removeItem(PENDING_EMAIL_KEY); } catch { /* ignore */ }
-  renderAccountButton();
-  await afterSignIn();
-  await linkMicrosoft();
+  save();
+  flushOnLeave();
+  auth.signIn(location.href);
 }
 
 /** First sign-in on this device: offer to add what's here to the account, then show the account's programs. */
@@ -1088,134 +866,6 @@ async function chooseWhatToAdd() {
     });
     if (!add) real.forEach((x) => { x.hold = 'asked'; });
   }
-}
-
-/* ---------------------------------------------------------------- Sign in with Microsoft */
-
-/*
- * Firebase does the OAuth with Microsoft (its client id and secret are set in the Firebase console), through
- * its REST API, so no script from Google or Microsoft is loaded: createAuthUri gives Microsoft's sign-in
- * address, the leader signs in there and comes back to this page, and signInWithIdp turns what Microsoft
- * sent back into a Firebase sign-in, the same as an email link's.
- */
-const idp = (path, body) => firebaseCall('identitytoolkit.googleapis.com', `/v1/accounts:${path}`, body);
-
-/** Off to Microsoft to sign in. `link`: to link Microsoft to the account already signed in. */
-async function startMicrosoftSignIn(link = false) {
-  let r;
-  try {
-    r = await idp('createAuthUri', {
-      providerId: 'microsoft.com', continueUri: location.origin + location.pathname, customParameter: { prompt: 'select_account' },
-    });
-    if (!r.authUri) throw new Error('no authUri');
-  } catch (err) {
-    toast(err.offline ? 'You\'re offline. Connect to the internet to sign in.'
-      : 'Sign in with Microsoft isn\'t working just now. Use an email link instead.', 'error');
-    return;
-  }
-  try { localStorage.setItem(IDP_KEY, JSON.stringify({ sessionId: r.sessionId, at: Date.now(), link })); } catch { /* it can't finish without it */ }
-  if (state) save();   // the work on screen is kept
-  location.assign(r.authUri);
-}
-
-/** Microsoft's answer, in this page's address (its query or fragment). */
-function idpAnswer() {
-  const query = new URLSearchParams(location.search);
-  const frag = new URLSearchParams(location.hash.replace(/^#/, ''));
-  const get = (k) => query.get(k) ?? frag.get(k);
-  return (get('code') || get('id_token') || get('error')) ? { error: get('error'), describe: get('error_description') } : null;
-}
-
-/** Back from Microsoft: finish signing in (or linking). */
-async function completeMicrosoftSignIn(answer) {
-  const pending = readJSON(IDP_KEY);
-  const requestUri = location.href;
-  try { localStorage.removeItem(IDP_KEY); } catch { /* ignore */ }
-  history.replaceState(null, '', location.pathname);
-  if (answer.error) {
-    toast(answer.error === 'access_denied' ? 'Microsoft sign-in was cancelled.' : 'Microsoft didn\'t sign you in. Try again, or use an email link.', 'error');
-    return;
-  }
-  const linking = pending.link && signedIn();
-  let r;
-  try {
-    r = await idp('signInWithIdp', {
-      requestUri, sessionId: pending.sessionId, returnSecureToken: true, returnIdpCredential: true,
-      ...(linking ? { idToken: await idToken() } : {}),
-    });
-  } catch (err) {
-    toast(err.offline ? 'You\'re offline. Try again when you\'re connected.'
-      : String(err.code || '').startsWith('FEDERATED_USER_ID_ALREADY_LINKED')
-        ? 'That Microsoft account is already used by another qStored account.'
-        : 'Microsoft sign-in didn\'t finish. Try again, or use an email link.', 'error');
-    return;
-  }
-  if (linking) {
-    if (r.idToken) setSession({ ...session, idToken: r.idToken, refreshToken: r.refreshToken || session.refreshToken, expiresAt: Date.now() + (+r.expiresIn || 3600) * 1000 });
-    toast('Microsoft is linked. Next time, sign in with Microsoft.');
-    catchUp();
-    return;
-  }
-  if (r.needConfirmation || !r.idToken) { await askToLinkMicrosoft(r); return; }
-  if (!r.email) { toast('That Microsoft account has no email address, so it can\'t be used here. Use an email link instead.', 'error'); return; }
-  setSession({
-    uid: r.localId, email: r.email, idToken: r.idToken, refreshToken: r.refreshToken,
-    expiresAt: Date.now() + (+r.expiresIn || 3600) * 1000,
-  });
-  renderAccountButton();
-  await afterSignIn();
-}
-
-/**
- * The Microsoft account's email already has a qStored account (made with an email link). Firebase keeps one
- * account per email, so this person signs in with an email link once more, and Microsoft is then linked to it.
- */
-async function askToLinkMicrosoft(r) {
-  const email = r.email || '';
-  try { localStorage.setItem(LINK_KEY, JSON.stringify({ email, pendingToken: r.pendingToken || null, at: Date.now() })); } catch { /* ignore */ }
-  const choice = await modal({
-    title: 'Sign in with your email once',
-    body: `<p>There's already a qStored account for <strong>${esc(email || 'this email')}</strong>, from signing in with an email link.
-      Sign in that way once more, and Microsoft will be linked to it, so all your programs stay together.</p>`,
-    buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' }, { label: 'Email me a link', value: 'send', cls: 'btn-primary' }],
-  });
-  if (choice !== 'send' || !email) return;
-  try {
-    await sendSignInLink(email);
-  } catch (err) {
-    toast(err.offline ? 'You\'re offline. Connect to the internet to sign in.' : 'The link couldn\'t be sent. Try again.', 'error');
-    return;
-  }
-  try { localStorage.setItem(PENDING_EMAIL_KEY, email); } catch { /* they'll be asked for it again */ }
-  await modal({
-    title: 'We\'ve sent you a link',
-    body: `<p>Open the email sent to <strong>${esc(email)}</strong> and tap the link in it. Microsoft is linked once you're signed in.</p>`,
-    buttons: [{ label: 'OK', value: null, cls: 'btn-primary' }],
-  });
-}
-
-/** Signed in with an email link after Microsoft found the account: link Microsoft to it now. */
-async function linkMicrosoft() {
-  const link = readJSON(LINK_KEY);
-  if (!link) return;
-  try { localStorage.removeItem(LINK_KEY); } catch { /* ignore */ }
-  if (Date.now() - link.at > 24 * 3600e3 || !signedIn() || (link.email && link.email.toLowerCase() !== session.email.toLowerCase())) return;
-  if (link.pendingToken) {
-    try {
-      const r = await idp('signInWithIdp', {
-        idToken: await idToken(), pendingToken: link.pendingToken, requestUri: location.origin + location.pathname, returnSecureToken: true,
-      });
-      if (r.idToken) setSession({ ...session, idToken: r.idToken, refreshToken: r.refreshToken || session.refreshToken, expiresAt: Date.now() + (+r.expiresIn || 3600) * 1000 });
-      toast('Microsoft is linked. Next time, sign in with Microsoft.');
-      return;
-    } catch { /* the pending sign-in ran out: go round by Microsoft again */ }
-  }
-  const go = await modal({
-    title: 'Link Microsoft?',
-    body: '<p>You\'re signed in. Sign in with Microsoft once more to link it, and use it from then on.</p>',
-    buttons: [{ label: 'Not now', value: false, cls: 'btn-text' }, { label: 'Link Microsoft', value: true, cls: 'btn-primary' }],
-  });
-  if (go) await startMicrosoftSignIn(true);
 }
 
 async function signOut() {
@@ -2203,10 +1853,14 @@ function accountInit() {
   renderAccountButton(); refreshSaveState();
 
   const params = new URLSearchParams(location.search);
-  const answer = readJSON(IDP_KEY) ? idpAnswer() : null;
-  if (answer) accountReady = completeMicrosoftSignIn(answer);
-  else if (params.get('mode') === 'signIn' && params.get('oobCode')) accountReady = completeSignIn(params.get('oobCode'));
-  else if (signedIn() && (shared === 'in' || (library.owner && library.owner !== session.uid))) accountReady = afterSignIn();
+  if (params.get('mode') === 'signIn' && params.get('oobCode')) {
+    // A sign-in link emailed by the builder before signing in moved to the account site: it finishes there, and back
+    const to = new URL(auth.signInAddress(location.origin + location.pathname));
+    to.searchParams.set('mode', 'signIn');
+    to.searchParams.set('oobCode', params.get('oobCode'));
+    accountLeaving = true;
+    location.replace(to.toString());
+  } else if (signedIn() && (shared === 'in' || (library.owner && library.owner !== session.uid))) accountReady = afterSignIn();
   else if (signedIn()) accountReady = catchUp();
 }
 
