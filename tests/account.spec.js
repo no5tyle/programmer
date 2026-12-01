@@ -155,6 +155,30 @@ test.describe('signing in', () => {
     await expect(page.locator('#directory .dir-item')).toHaveCount(2);
   });
 
+  test('signing in with a password: a login password managers can fill, offered first after', async ({ page }) => {
+    const server = await mockAccount(page);
+    errors = await openAccountApp(page);
+    await page.click('#btnAccount');
+    await expect(page.locator('#askPassword')).toBeHidden();
+    await page.click('#btnAskPassword');
+    await expect(page.locator('.modal .btn-primary')).toHaveText('Sign in');
+    // Not marked for password managers to leave alone, as the builder's other fields are
+    await expect(page.locator('#askInput')).toHaveAttribute('autocomplete', 'username');
+    await expect(page.locator('#askPassword')).toHaveAttribute('autocomplete', 'current-password');
+    await expect(page.locator('#askPassword')).not.toHaveAttribute('data-lpignore', 'true');
+    await page.fill('#askInput', 'akela@example.com');
+    await page.fill('#askPassword', 'not-it');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.toast.error')).toContainText("That email and password don't match");
+    await expect(page.locator('#askPassword')).toBeVisible();   // asked again, still with the password
+    await expect(page.locator('#askInput')).toHaveValue('akela@example.com');
+    await page.fill('#askPassword', 'Baloo-sings-9');
+    await page.click('.modal .btn-primary');
+    await expect(page.locator('#btnAccount .avatar')).toHaveText('A');
+    expect(server.sent.filter((x) => x.url.includes('sendOobCode'))).toHaveLength(0);
+    expect(await page.evaluate(() => localStorage.getItem('qstored.method'))).toBe('password');
+  });
+
   test('a used link says so, and stays signed out', async ({ page }) => {
     await mockAccount(page);
     await page.addInitScript(() => localStorage.setItem('qstored.pendingEmail', 'akela@example.com'));
@@ -237,7 +261,7 @@ test.describe('Sign in with Microsoft', () => {
     await edit(page, 'Night hike');
     await page.click('#btnAccount');
     await expect(page.locator('.modal .btn-ms')).toHaveText('Sign in with Microsoft');
-    await expect(page.locator('.modal-body')).toContainText('Sign in with your Microsoft account, or get a link');
+    await expect(page.locator('.modal-body')).toContainText('Sign in with your Microsoft account, get a link');
     await page.click('.modal .btn-ms');
     // Off to Microsoft and back: the page finishes signing in
     await expect(page.locator('.modal h2')).toHaveText('Add this program to your account?');

@@ -99,6 +99,12 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
     const url = req.url();
     server.sent.push({ url, body: req.postData() });
     if (url.includes('sendOobCode')) return json(route, 200, { email: JSON.parse(req.postData()).email });
+    // A password: the account has one, 'Baloo-sings-9'
+    if (url.includes('signInWithPassword')) {
+      const { email, password } = JSON.parse(req.postData());
+      if (password !== 'Baloo-sings-9') return json(route, 400, { error: { message: 'INVALID_LOGIN_CREDENTIALS' } });
+      return json(route, 200, { localId: SESSION.uid, email, idToken: SESSION.idToken, refreshToken: SESSION.refreshToken, expiresIn: '3600' });
+    }
     if (url.includes('signInWithEmailLink')) {
       const { email, oobCode } = JSON.parse(req.postData());
       if (oobCode !== 'good-code') return json(route, 400, { error: { message: 'INVALID_OOB_CODE' } });

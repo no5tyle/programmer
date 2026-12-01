@@ -92,6 +92,15 @@ The site is served at **`program.qstored.org`**. GitHub sends the old address, `
 
 Each address keeps its own saved programs in the browser, so programs saved at the old address don't appear at the new one. Use **Save file** at the old address first, and **Open** at the new one. This is why the move comes before anyone signs in (`docs/premium-plan.md`, section 3.2).
 
+## Passwords
+
+Someone who signs in by email link (or Microsoft) can add a password on the account site (account.qstored.org,
+the **Password** card on its Account page), and then sign in with it on every qStored app, as well as by link.
+Nobody makes an account with a password, and a forgotten one is no trouble: sign in by link and set a new one.
+Firebase only changes a password within a few minutes of signing in, so the account site asks someone signed in
+for longer to confirm it's them first (their current password, or an emailed link that brings them back to the
+card). It's Firebase's Email/Password provider, the one email links are part of, so it needs nothing turned on.
+
 ## Sign in with Microsoft
 
 The sign-in box can offer **Sign in with Microsoft**
