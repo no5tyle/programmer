@@ -100,7 +100,8 @@ test("Cards: a week is one band, the same height across its row, highlights incl
   await expect(weekCell).toHaveClass(/g-b/);
   const second = page.locator('.prog tr:has-text("Second thing") td').first();
   expect(parseFloat(await css(second, 'borderTopWidth'))).toBeLessThan(2);
-  expect(parseFloat(await css(page.locator('.prog tbody tr[data-wk-first] td').nth(3), 'borderTopWidth'))).toBeGreaterThan(4);
+  // The gap between weeks (0.8mm, about 3px) is wider than the hairline between a week's own rows
+  expect(parseFloat(await css(page.locator('.prog tbody tr[data-wk-first] td').nth(3), 'borderTopWidth'))).toBeGreaterThan(2.5);
 });
 
 test('shading every other week: under the highlights, a week shaded together, in any style', async ({ page }) => {
