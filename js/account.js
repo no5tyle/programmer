@@ -216,7 +216,7 @@ function unpublishedChanges() {
 /** The top bar's Publish button: there only while families see an older version of this program. */
 function refreshPublishButton() {
   const b = $('#btnPublish');
-  if (b) b.hidden = !unpublishedChanges();
+  if (b) b.hidden = !unpublishedChanges() || councilHere();
 }
 
 /* ---------------------------------------------------------------- nights at the group's spaces */
@@ -254,9 +254,52 @@ document.addEventListener('focusout', () => {
   if (!nightBookingsWaiting) return;
   setTimeout(() => { if (nightBookingsWaiting && !busyEditing()) showNightBookings(); }, 300);
 });
+/**
+ * Whether the person is on the Unit Council of `owner`'s group (a library program's owner, 'group:{gid}'): a youth
+ * member who plans its weeks, dates and notes. The rest is its leaders' (the API keeps it as they had it).
+ */
+const councilOf = (owner) => !!owner && allGroups().some((g) => owner === `group:${g.id}` && g.role === 'council');
+/** The open program is one the person helps plan on its Unit Council. */
+const councilHere = () => councilOf(libItem(library.current)?.owner);
+/** Says a leader does that, for a Unit Council member: true if it's theirs to leave. */
+function leftToLeaders(what) {
+  if (!councilHere()) return false;
+  toast(`${what} is for the unit's leaders. When it's ready, press Ready for a leader.`);
+  return true;
+}
+
+/** The page as a Unit Council member has it: what's the leaders' left out (css/app.css: body.council). */
+function refreshCouncil() {
+  const on = signedIn() && councilHere();
+  document.body.classList.toggle('council', on);
+  const ready = $('#btnReady');
+  if (ready) ready.hidden = !on;
+}
+
+/** "Ready for a leader": a Unit Council member tells the unit's leaders it's ready to look over and publish. */
+async function readyForLeader() {
+  const note = await modal({
+    title: 'Ready for a leader?',
+    body: `<p>The unit's leaders are emailed to look over the program. A leader publishes it for families.</p>
+      <label class="field"><span>A note for them (optional)</span><textarea id="readyNote" rows="3" maxlength="500" placeholder="Anything they should look at"></textarea></label>`,
+    buttons: [{ label: 'Not yet', value: null, cls: 'btn-text' }, { label: 'Tell the leaders', value: 'go', cls: 'btn-primary' }],
+    read: () => $('#readyNote').value.trim(),
+  });
+  if (note === null || note === undefined || note === false) return;
+  const id = await programInAccount('Telling the leaders');
+  if (!id) return;
+  const r = await tryApi('POST', `/programs/${id}/ready`, { body: { note } });
+  if (!r) return;
+  if (r.status === 429) { toast("The leaders were told it's ready less than an hour ago."); return; }
+  if (!r.ok) { toast(errorText(r), 'error'); return; }
+  toast(r.json.emailed ? "The unit's leaders have been told it's ready." : "Saved as ready, but no email could be sent. Let the leaders know.");
+}
+
 /** The group's spaces a program's Where can be, for a group library program: [{ id, name, shared }]. */
 function spacesFor(item = libItem(library.current)) {
   if (!item?.owner) return [];
+  // Booking the group's spaces is the leaders': a Unit Council member types where it is
+  if (councilOf(item.owner)) return [];
   return libraryOf(item.owner)?.spaces || [];
 }
 /** Called after each render: fetches how the open program's nights stand, once per program opened. */
@@ -271,6 +314,7 @@ function followNightBookings() {
 
 /** Publishes the open program: families' page and calendar show it as it is now. */
 async function publishCurrent() {
+  if (leftToLeaders('Publishing')) return;
   const id = await programInAccount('Publishing');
   if (!id) return;
   const r = await tryApi('POST', `/programs/${id}/publish`);
@@ -1033,6 +1077,7 @@ async function tryApi(method, path, options) {
 }
 
 async function openHistoryBox() {
+  if (leftToLeaders('Bringing back an earlier version')) return;
   const id = await programInAccount('Version history');
   if (!id) return;
   const r = await tryApi('GET', `/programs/${id}/versions`);
@@ -1073,6 +1118,7 @@ async function openHistoryBox() {
 }
 
 async function openShareBox() {
+  if (leftToLeaders('The live link for families')) return;
   const id = await programInAccount('A live link for families');
   if (!id) return;
   const r = await tryApi('GET', `/programs/${id}/share`);
@@ -1579,6 +1625,8 @@ function libraryTermsHTML(g, items, itemHTML) {
   const tab = (u, t) => {
     const p = programFor(owner, u.id, t.year, t.term);
     const open = p && p.id === library.current;
+    // A term's program is started by a leader: a Unit Council member opens the ones there are
+    if (!p && g.role === 'council') return `<button type="button" class="term-tab" disabled title="${esc(`A leader starts ${u.name}'s Term ${t.term} ${t.year} program`)}">${label(t)}</button>`;
     return p
       ? `<button type="button" class="term-tab has" data-open="${esc(p.id)}"${open ? ' aria-current="true"' : ''} title="${esc(`${u.name}, Term ${t.term} ${t.year}`)}">${label(t)}</button>`
       : `<button type="button" class="term-tab" data-term="${esc(`${owner}|${u.id}|${t.year}|${t.term}`)}"${g.plan && !pending ? '' : ' disabled'} title="${esc(pending ? 'Loading the programs…' : `Start ${u.name}'s Term ${t.term} ${t.year} program`)}">${label(t)}</button>`;
@@ -1900,6 +1948,14 @@ function accountInit() {
     location.replace(to.toString());
   } else if (signedIn() && (shared === 'in' || (library.owner && library.owner !== session.uid))) accountReady = afterSignIn();
   else if (signedIn()) accountReady = catchUp();
+  // A program in the address (?program=, as the Ready for a leader email links to): opened once the account's in
+  const askedFor = params.get('program');
+  if (askedFor) {
+    params.delete('program');
+    const q = params.toString();
+    history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash);
+    accountReady.then(() => { if (libItem(askedFor) && library.current !== askedFor) openProgram(askedFor); }).catch(() => {});
+  }
 }
 
 /** The first look at the account as the page opens (js/welcome.js waits for it before offering the wizard). */

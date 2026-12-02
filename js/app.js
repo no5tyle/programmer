@@ -118,7 +118,8 @@ function toast(msg, kind = '') {
   setTimeout(() => el.remove(), 4200);
 }
 
-function modal({ title, body, buttons }) {
+/** A box with buttons: answers the value of the one pressed (null if closed), or with `read`, what it reads then. */
+function modal({ title, body, buttons, read }) {
   return new Promise((resolve) => {
     const back = $('#modal'); const box = $('.modal', back);
     box.innerHTML = `<h2>${esc(title)}</h2><div class="modal-body">${body}</div>
@@ -127,7 +128,7 @@ function modal({ title, body, buttons }) {
     const done = (v) => { back.hidden = true; document.removeEventListener('keydown', onKey); resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') done(null); };
     document.addEventListener('keydown', onKey);
-    box.onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) done(buttons[+b.dataset.i].value); };
+    box.onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const v = buttons[+b.dataset.i].value; done(v != null && read ? read() : v); };
     back.onclick = (e) => { if (e.target === back) done(null); };
     $('.btn-primary, .btn-danger', box)?.focus();
   });
@@ -545,7 +546,7 @@ function renderDirectory() {
       </button>
       <span class="dir-actions">
         ${account && x.hold && x.hold !== 'conflict' ? `<button class="icon-btn" type="button" data-addprog="${esc(x.id)}" title="Add to my account" aria-label="Add ${esc(x.name)} to my account"><svg viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg></button>` : ''}
-        <button class="icon-btn" type="button" data-delprog="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.name)}"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+        ${typeof councilOf === 'function' && councilOf(x.owner) ? '' : `<button class="icon-btn" type="button" data-delprog="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.name)}"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>`}
       </span>
     </div>`;
   const head = (g) => {
@@ -698,6 +699,7 @@ function initEditChips() {
     // Not on a phone, a program kept as it was, or in full screen (for looking at the program, not changing it)
     if (document.body.classList.contains('mobile') || document.body.classList.contains('read-only') || (typeof fullScreen !== 'undefined' && fullScreen)) return;
     const el = e.target.closest('[data-edit]');
+    if (el && document.body.classList.contains('council') && !/^#(dates|notes)List/.test(el.dataset.edit)) return;
     if (!el || !sheet.contains(el)) return;
     // Nothing to edit where the group's styling sets it (locked in Settings: changed on the group site)
     const field = $(`#sidebar ${el.dataset.edit}`);
@@ -728,6 +730,8 @@ const hasNotes = (r) => !!(r?.leaderNotes?.trim() || r?.details?.trim());
 const notesRows = () => state.rows.filter((r) => !r.emptyWeek);
 
 function openNotes(rowId) {
+  // A row's leaders' notes and details for families are the leaders' (js/account.js)
+  if (typeof councilHere === 'function' && councilHere()) return;
   const r = rowById(rowId) || notesRows()[0];
   if (!r) { toast('Add an activity first: notes are for a row.'); return; }
   if (!notesRowId) notesSettingsWas = settingsOpen();
@@ -2099,6 +2103,8 @@ function renderAll() {
   // ...and once its term has ended, it's kept as it was
   const readOnly = typeof libraryReadOnly === 'function' && libraryReadOnly();
   document.body.classList.toggle('read-only', readOnly);
+  // A Unit Council member's program: the leaders' parts left out
+  if (typeof refreshCouncil === 'function') refreshCouncil();
   const note = $('#readOnlyNote');
   if (note) {
     note.hidden = !readOnly;
@@ -2481,7 +2487,7 @@ function openRowMenu(anchor, rowId) {
   const icon = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
   openPopover(anchor, `
     <div class="menu">
-      <button data-act="notes">${icon('<path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 17h5"/>')}Notes${hasNotes(r) ? ' <small>has notes</small>' : ''}</button>
+      ${typeof councilHere === 'function' && councilHere() ? '' : `<button data-act="notes">${icon('<path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 17h5"/>')}Notes${hasNotes(r) ? ' <small>has notes</small>' : ''}</button>`}
       ${r.noMeeting ? '' : `<button data-act="where">${icon('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}${whereName(r) ? `Where: ${esc(whereName(r))}` : 'Where'}${whereShown() ? '' : ' <small>not printed</small>'}</button>`}
       <div class="menu-sep"></div>
       <button data-act="below">${icon('<path d="M12 5v14M5 12h14"/>')}Add activity below <small>same date</small></button>
@@ -3637,6 +3643,7 @@ function bindEvents() {
   $('#btnAddWeek').onclick = (e) => openAddWeekPopover(e.currentTarget);
   $('#btnUndo').onclick = undo;
   $('#btnHistory').onclick = () => openHistoryBox();
+  $('#btnReady').onclick = () => readyForLeader();
   $('#btnPublish').onclick = () => publishCurrent();
   $('#btnImport').onclick = importJson;
   $('#btnSettings').onclick = () => setSettingsOpen(!settingsOpen());
