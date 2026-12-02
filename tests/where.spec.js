@@ -87,3 +87,41 @@ test("a program that isn't in a group's library: places only, no spaces", async 
   await page.click('.popover #pPickSet');
   await expect(page.locator(`#sheet tr[data-id="${row}"] td.c-where .pick`)).toHaveText('Scout hall');
 });
+
+test("from a row's menu, even with the Where column hidden: picked, kept, and not printed", async ({ page }) => {
+  const { server, row } = await openLibrary(page);
+  await page.evaluate(() => { state.columns.find((c) => c.key === 'where').visible = false; save(); renderAll(); });
+  await expect(page.locator('#sheet td.c-where')).toHaveCount(0);
+  const menu = async () => {
+    await page.hover(`#sheet tr[data-id="${row}"] td.c-activity`);
+    await page.click('#rowHandle');
+  };
+  await menu();
+  await expect(page.locator('#popover [data-act="where"]')).toHaveText('Where not printed');
+  await page.click('#popover [data-act="where"]');
+  await expect(page.locator('#popover .pop-title')).toHaveText('Where');
+  await expect(page.locator('#popover .where-hidden')).toHaveText("The Where column is hidden, so it isn't printed. It's still in the calendar for families and on the group calendar.");
+  await page.click('#popover [data-space="hall"]');
+  expect(await page.evaluate((id) => { const r = state.rows.find((x) => x.id === id); return [r.space, r.where]; }, row)).toEqual(['hall', 'Main hall']);
+  await expect(page.locator('#sheet')).not.toContainText('Main hall');
+  // Saved, so it's booked like any other night at a space
+  await expect.poll(() => server.programs.get('lib11111').data.rows.find((r) => r.id === row)?.space).toBe('hall');
+  await menu();
+  await expect(page.locator('#popover [data-act="where"]')).toHaveText('Where: Main hall not printed');
+  // Undone, as any change is
+  await page.keyboard.press('Escape');
+  await page.click('#btnUndo');
+  expect(await page.evaluate((id) => state.rows.find((x) => x.id === id).space, row)).toBe('');
+});
+
+test("a week off's menu has no Where; with the column shown, the menu doesn't say it's not printed", async ({ page }) => {
+  const { row } = await openLibrary(page);
+  const off = await page.evaluate(() => state.rows.find((r) => r.noMeeting).id);
+  await page.hover(`#sheet tr[data-id="${off}"] td:last-child`);
+  await page.click('#rowHandle');
+  await expect(page.locator('#popover [data-act="where"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.hover(`#sheet tr[data-id="${row}"] td.c-activity`);
+  await page.click('#rowHandle');
+  await expect(page.locator('#popover [data-act="where"]')).toHaveText('Where');
+});
