@@ -553,6 +553,34 @@ body.mobile .prog .col-grip { display: none; }
   font-weight: 800; line-height: 1.15; padding: .4em .3em;
 }
 .prog thead { display: table-header-group; }
+
+/*
+ * Table styles (branding.tableStyle, set on the sheet as data-table). Rounded: a rounded outer edge, darker, with
+ * soft lines inside. Open: no column lines, a line between rows, and the heading as a band with rounded ends. The
+ * outer edge is drawn on the cells along it (js/app.js: markTableEdges), not the table, so the top edge comes with
+ * the heading row on each printed page, as the grid's does.
+ */
+.sheet[data-table="rounded"] .prog { --line: .6pt; --line-color: #c7c7cc; --edge: 1.5pt; --edge-color: #2b2b2b; --r: 2.6mm; border-left: 0; }
+.sheet[data-table="rounded"] .prog thead tr:first-child th { border-top: var(--edge) solid var(--edge-color); }
+/* The edge takes its width from the cell's padding, not its text, so nothing wraps for it */
+.sheet[data-table="rounded"] .prog .e-l { border-left: var(--edge) solid var(--edge-color); padding-left: max(0px, calc(.4em - var(--edge))); }
+.sheet[data-table="rounded"] .prog .e-r { border-right: var(--edge) solid var(--edge-color); padding-right: max(0px, calc(.4em - var(--edge))); }
+.sheet[data-table="rounded"] .prog .e-b { border-bottom: var(--edge) solid var(--edge-color); }
+.sheet[data-table="rounded"] .prog .e-r::after, .sheet[data-table="rounded"] .prog .e-b::before { display: none; }
+.sheet[data-table="rounded"] .prog .e-t.e-l { border-top-left-radius: var(--r); }
+.sheet[data-table="rounded"] .prog .e-t.e-r { border-top-right-radius: var(--r); }
+.sheet[data-table="rounded"] .prog .e-b.e-l { border-bottom-left-radius: var(--r); }
+.sheet[data-table="rounded"] .prog .e-b.e-r { border-bottom-right-radius: var(--r); }
+.sheet[data-table="rounded"] .prog thead th::before { background: #8e8e93; }
+
+.sheet[data-table="open"] .prog { --line: .55pt; --line-color: #c7c7cc; --r: 2mm; border-left: 0; }
+.sheet[data-table="open"] .prog thead tr:first-child th { border-top: 0; }
+.sheet[data-table="open"] .prog th::after, .sheet[data-table="open"] .prog td::after { display: none; }
+.sheet[data-table="open"] .prog thead th::before { display: none; }
+.sheet[data-table="open"] .prog thead th.e-l { border-top-left-radius: var(--r); border-bottom-left-radius: var(--r); }
+.sheet[data-table="open"] .prog thead th.e-r { border-top-right-radius: var(--r); border-bottom-right-radius: var(--r); }
+.sheet[data-table="open"] .prog tbody tr:first-child > td { border-top: calc(var(--line) * 2) solid transparent; }
+.sheet[data-table="open"] .prog .e-b::before { --line: 1.2pt; background: #2b2b2b; }
 .prog tr { break-inside: avoid; page-break-inside: avoid; }
 .prog .c-week { font-weight: 800; }
 .prog .c-week .wk, .prog th .th-l { display: inline-block; }

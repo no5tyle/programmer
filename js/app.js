@@ -181,7 +181,7 @@ function defaultState() {
     v: 1,
     branding: {
       groupName: '', section: 'cubs', sectionName: 'Cubs', color: SECTIONS.cubs.color,
-      titleTemplate: '{section} Program – Term {term} {year}', titleColor: 'dark', headerStyle: 'tint',
+      titleTemplate: '{section} Program – Term {term} {year}', titleColor: 'dark', headerStyle: 'tint', tableStyle: 'classic',
       font: 'Nunito', logo: null, logoStyle: 'named', versionText: '', footerText: '', headerNote: '', leadersLabel: 'Leaders:', showLeaders: true,
       leaders: [{ name: 'Leader name', phone: '0400 000 000' }, { name: 'Leader name', phone: '0400 000 000' }],
     },
@@ -1402,6 +1402,8 @@ function renderSheet() {
   sheet.style.setProperty('--head-bg', headBg);
   sheet.style.setProperty('--head-fg', headFg);
   sheet.style.setProperty('--title', titleColor);
+  // The table's look: the grid (classic), a rounded outer edge with soft lines inside, or open (no column lines)
+  sheet.dataset.table = TABLE_STYLES.includes(b.tableStyle) ? b.tableStyle : 'classic';
   sheet.style.setProperty('--doc-font', b.font === 'Arial' ? 'Arial, Helvetica, sans-serif' : `'${b.font}', Arial, sans-serif`);
   sheet.style.setProperty('--hfs', `${Math.max(9, o.maxFont)}pt`);
 
@@ -1478,10 +1480,39 @@ function renderSheet() {
     </table>
     ${extrasHTML()}
     ${b.footerText ? `<div class="doc-footer"${fs('branding.footerText')}>${esc(b.footerText)}</div>` : ''}`;
+  markTableEdges($('.prog', sheet));
   // Where others working on it are (js/live.js)
   if (typeof liveMarkCells === 'function') liveMarkCells();
   markNoteRows();
   renderNotes();
+}
+
+/** The table styles: Grid (classic), Rounded and Open. */
+const TABLE_STYLES = ['classic', 'rounded', 'open'];
+
+/**
+ * Marks each cell on the table's outer edge (e-l, e-r, e-t, e-b), counting the cells that span rows (a week's) and
+ * columns (a week off), whatever the columns' order: the Rounded and Open styles draw the outside edge and round
+ * its corners on these cells.
+ */
+function markTableEdges(table) {
+  if (!table) return;
+  const width = table.querySelectorAll('col').length;
+  const rows = [...table.rows];
+  const taken = rows.map(() => []);
+  rows.forEach((tr, ri) => {
+    let ci = 0;
+    for (const cell of tr.cells) {
+      while (taken[ri][ci]) ci++;
+      const rs = Math.min(cell.rowSpan || 1, rows.length - ri), cs = cell.colSpan || 1;
+      for (let r = ri; r < ri + rs; r++) for (let c = ci; c < ci + cs; c++) taken[r][c] = true;
+      cell.classList.toggle('e-l', ci === 0);
+      cell.classList.toggle('e-r', ci + cs >= width);
+      cell.classList.toggle('e-t', ri === 0);
+      cell.classList.toggle('e-b', ri + rs >= rows.length);
+      ci += cs;
+    }
+  });
 }
 
 /* ---------------------------------------------------------------- page size / fit */
@@ -1519,7 +1550,9 @@ function measureColumnNeeds(sheet, cls) {
     const content = cell.firstElementChild;
     if (!key || !content || content.classList.contains('ph')) return;   // screen-only prompts
     const cs = getComputedStyle(cell);
-    const w = content.offsetWidth + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 1.5;
+    // Its padding, and the table's outer edge where a style draws it on the cell (Rounded)
+    const w = content.offsetWidth + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
+      + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) + 1.5;
     need[key] = Math.max(need[key] || 0, w);
   });
   sheet.classList.remove('measuring', ...(cls ? [cls] : []));
