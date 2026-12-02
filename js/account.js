@@ -1538,7 +1538,9 @@ function libraryTermsHTML(g, items, itemHTML) {
     </div>`).join('');
   const inTabs = (x) => units.some((u) => u.id === x.unit) && x.year && x.term;
   const others = items.filter((x) => !inTabs(x));
-  return unitHTML + (others.length ? `<div class="dir-unit"><div class="dir-unit-head">${units.length ? 'Other programs' : ''}</div>${others.map(itemHTML).join('')}</div>` : '')
+  // The group's calendar: every unit's term on one page (js/calendar.js)
+  const calendar = typeof calendarEntryHTML === 'function' ? calendarEntryHTML(g) : '';
+  return calendar + unitHTML + (others.length ? `<div class="dir-unit"><div class="dir-unit-head">${units.length ? 'Other programs' : ''}</div>${others.map(itemHTML).join('')}</div>` : '')
     + (units.length ? '' : `<p class="dir-empty">${esc(g.name)}'s units are set on the group site.</p>`);
 }
 

@@ -5,7 +5,7 @@ const { fontsLoaded } = require('./helpers');
 // The real API's address: the page's Content-Security-Policy only lets it talk to that one
 const API = 'https://api.qstored.org';
 const CORS = {
-  'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type,if-match',
+  'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type,if-match,if-none-match',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE', 'Access-Control-Expose-Headers': 'ETag',
 };
 const SIGN_IN_LINK = '/';   // back from the sign-in page, signed in (mockAccount's signedIn sets the shared cookie)
@@ -55,7 +55,7 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
       return [...next.values()].map(({ time, date, ...b }) => b);
     },
     // Groups the person is in ({ id, name, role, plan }), and each one's library: { units, styling }, set on the group site
-    groups, libraries: new Map(),
+    groups, libraries: new Map(), calendars: new Map(),
     renewals: [],   // what each renewal of a link asked for
     // Working on a program together: who's here in each, and who saved each version
     here: new Map(), savedBy: new Map(),
@@ -292,6 +292,42 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
       if (!g) return error(route, 404, 'not_found');
       const l = server.libraries.get(g.id) || {};
       return json(route, 200, { plan: !!g.plan, canManage: g.role !== 'leader', units: l.units || [], region: l.region ?? null, styling: l.styling || null, myUnits: l.myUnits ?? 'all', spaces: l.spaces || [] });
+    }
+    // The group calendar, as the API makes it: every unit's program for the term (its dated rows and key dates
+    // only), and the calendar's own events (server.calendars: '{gid}/{year}-{term}' → stored)
+    const calm = /^\/groups\/([^/]+)\/calendar\/(\d{4})-([1-4])$/.exec(path);
+    if (calm) {
+      const g = server.groups.find((x) => x.id === calm[1]);
+      if (!g) return error(route, 404, 'not_found');
+      const l = server.libraries.get(g.id) || {};
+      const key = `${g.id}/${calm[2]}-${calm[3]}`;
+      const canEdit = (l.myUnits ?? 'all') === 'all';
+      if (method === 'PUT') {
+        server.calendarPuts = (server.calendarPuts || 0) + 1;
+        if (!canEdit) return error(route, 403, 'not_allowed');
+        if (!g.plan) return error(route, 402, 'premium_required');
+        const current = server.calendars.get(key) || null;
+        if ((current?.updatedAt ?? null) !== (body.base ?? null)) return error(route, 409, 'calendar_changed', { calendar: current });
+        const next = { title: body.title || '', events: body.events.map((e) => ({ id: e.id || Math.random().toString(36).slice(2, 10), end: '', time: '', where: '', units: 'all', ...e })),
+          hidden: body.hidden || [], notes: body.notes || '', termEnd: body.termEnd || null, updatedAt: new Date(Date.now() + server.calendars.size).toISOString(), updatedBy: { id: SESSION.uid, name: 'Akela' } };
+        server.calendars.set(key, next);
+        return json(route, 200, { calendar: next });
+      }
+      const year = +calm[2], term = +calm[3];
+      const programs = [...server.programs.values()].filter((p) => !p.deletedAt && p.owner === `group:${g.id}` && p.unit && (p.year ?? p.data?.term?.year) === year && (p.term ?? p.data?.term?.term) === term)
+        .map((p) => ({
+          unit: p.unit, id: p.id, name: p.name, version: p.version, opens: (l.myUnits ?? 'all') === 'all' || l.myUnits.includes(p.unit),
+          entries: (p.data.rows || []).filter((r) => r.date && !r.emptyWeek).map((r) => ({ id: r.id, date: r.date, end: r.endDate > r.date ? r.endDate : '', time: r.time || '', activity: r.activity || '', where: r.where || '', noMeeting: !!r.noMeeting })),
+          dates: (p.data.extras?.dates || []).filter((d) => d.date && d.what).map((d) => ({ id: `date:${d.id}`, date: d.date, end: d.endDate > d.date ? d.endDate : '', time: '', activity: d.what, where: '', noMeeting: false })),
+        }));
+      const stored = server.calendars.get(key) || null;
+      const stamp = `s${JSON.stringify([stored?.updatedAt, programs.map((p) => p.version)]).length}-${stored?.updatedAt || ''}-${programs.map((p) => p.version).join('.')}`.replace(/[^A-Za-z0-9.-]/g, '');
+      if (req.headers()['if-none-match'] === `"${stamp}"`) return route.fulfill({ status: 304, headers: CORS });
+      return json(route, 200, {
+        year, term, plan: !!g.plan, canEdit, region: l.region ?? null,
+        units: (l.units || []).map((u) => ({ ...u, color: l.styling?.sections?.[u.section]?.color ?? null })),
+        programs, calendar: stored, stamp,
+      }, { ETag: `"${stamp}"` });
     }
     const mv = /^\/programs\/([^/]+)\/move$/.exec(path);
     if (mv) {

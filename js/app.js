@@ -454,10 +454,11 @@ function openProgramsMenu(anchor) {
     <div class="pop-actions">
       <button class="btn btn-primary btn-sm" id="pNewProg" title="Start another program for this term or the next, keeping your branding, leaders, columns and lists">New program</button>
     </div>`, { type: 'programs' });
-  pop.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => { closePopover(); openProgram(b.dataset.open); }; });
+  pop.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => { closePopover(); closeCalendar(); openProgram(b.dataset.open); }; });
   pop.querySelectorAll('[data-delprog]').forEach((b) => { b.onclick = () => { closePopover(); deleteProgram(b.dataset.delprog); }; });
   pop.querySelectorAll('[data-addprog]').forEach((b) => { b.onclick = () => { closePopover(); addHeldToAccount(b.dataset.addprog); }; });
   pop.querySelectorAll('[data-term]').forEach((b) => { b.onclick = () => { closePopover(); startTermProgram(b.dataset.term); }; });
+  pop.querySelectorAll('[data-calendar]').forEach((b) => { b.onclick = () => { closePopover(); openCalendar(b.dataset.calendar); }; });
   pop.querySelectorAll('[data-terms-more]').forEach((b) => { b.onclick = () => { const [gid, u] = b.dataset.termsMore.split('|'); openTermsMenu(anchor, gid, u); }; });
   if ($('#pSignIn')) $('#pSignIn').onclick = openSignIn;
   $('#pNewProg').onclick = () => { closePopover(); newProgram(); };
@@ -3561,8 +3562,10 @@ function bindEvents() {
   $('#btnDirMove').onclick = () => openLibraryBox();
   $('#dirList').onclick = (e) => {
     if (e.target.closest('[data-dir-signin]')) { openSignIn(); return; }
+    const calendar = e.target.closest('[data-calendar]');
+    if (calendar) { openCalendar(calendar.dataset.calendar); return; }
     const term = e.target.closest('[data-term]');
-    if (term) { startTermProgram(term.dataset.term); return; }
+    if (term) { closeCalendar(); startTermProgram(term.dataset.term); return; }
     if (e.target.closest('[data-own-units]')) { openUnitsBox(); return; }
     const site = e.target.closest('[data-group-site]');
     if (site) { openGroupSite(site.dataset.groupSite, 'programs'); return; }
@@ -3573,8 +3576,9 @@ function bindEvents() {
     const add = e.target.closest('[data-addprog]');
     if (add) { addHeldToAccount(add.dataset.addprog); return; }
     const b = e.target.closest('[data-open]');
-    if (b) openProgram(b.dataset.open);
+    if (b) { closeCalendar(); openProgram(b.dataset.open); }
   };
+  initCalendar();
   $('#btnSave').onclick = saveProgramAs;
   $('#btnExport').onclick = (e) => openExportPopover(e.currentTarget);
   $('#btnReset').onclick = resetAll;

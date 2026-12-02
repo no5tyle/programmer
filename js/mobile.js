@@ -23,6 +23,8 @@ function applyView() {
   closePopover(); hideHandle();
   renderMobile();
   fit();
+  // The group calendar, open: as pages on a big screen, week by week on a phone (js/calendar.js)
+  if (typeof calOpen === 'function' && calOpen()) { renderCalendar(); if (!mobile) $('#mCal')?.setAttribute('hidden', ''); }
 }
 
 /* ---------------------------------------------------------------- main list */
