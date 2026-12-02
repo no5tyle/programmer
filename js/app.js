@@ -2308,7 +2308,7 @@ function openWherePopover(td, row) {
       <button class="choice ${curSpace || cur ? '' : 'on'}" data-v=""><span class="dot none"></span><span>None</span></button>
     </div>
     ${spaces.length ? `<p class="hint">${st ? esc(st.title) : "A night at one of the group's spaces is pencilled in on its Facilities calendar as the program's saved, and booked when it's published."}</p>` : ''}
-    ${whereShown() ? '' : `<p class="hint where-hidden">The Where column is hidden, so it isn't printed. It's still in the calendar for families${item?.owner ? " and on the group calendar" : ''}.</p>`}
+    ${whereShown() ? '' : `<p class="hint where-hidden">The Where column is hidden, so it isn't printed. It's still on the family page and in families' calendars${item?.owner ? ', and on the group calendar' : ''}.</p>`}
     <label class="field"><span>Somewhere else</span>
       <span class="inline-add"><input type="text" id="pPick" placeholder="e.g. The oval, Belair National Park" value="${esc(cur && !places.includes(cur) ? cur : '')}"><button class="btn btn-primary btn-sm" id="pPickSet">Set</button></span>
     </label>`, { type: 'where', id: row.id });

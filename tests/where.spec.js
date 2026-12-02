@@ -100,7 +100,7 @@ test("from a row's menu, even with the Where column hidden: picked, kept, and no
   await expect(page.locator('#popover [data-act="where"]')).toHaveText('Where not printed');
   await page.click('#popover [data-act="where"]');
   await expect(page.locator('#popover .pop-title')).toHaveText('Where');
-  await expect(page.locator('#popover .where-hidden')).toHaveText("The Where column is hidden, so it isn't printed. It's still in the calendar for families and on the group calendar.");
+  await expect(page.locator('#popover .where-hidden')).toHaveText("The Where column is hidden, so it isn't printed. It's still on the family page and in families' calendars, and on the group calendar.");
   await page.click('#popover [data-space="hall"]');
   expect(await page.evaluate((id) => { const r = state.rows.find((x) => x.id === id); return [r.space, r.where]; }, row)).toEqual(['hall', 'Main hall']);
   await expect(page.locator('#sheet')).not.toContainText('Main hall');
