@@ -69,12 +69,10 @@
   </qs-frame>
 
   <div class="layout">
-    <!-- The programs directory (js/app.js: renderDirectory) -->
-    <nav class="directory" id="directory" aria-labelledby="dirTitle">
-      <div class="dir-top">
-        <button class="icon-btn dir-toggle" id="btnDirToggle" type="button" aria-expanded="true" aria-controls="dirList" title="Hide the programs list" aria-label="Hide the programs list">
-          <svg viewBox="0 0 24 24"><path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/></svg>
-        </button>
+    <!-- The programs directory (js/app.js: renderDirectory), in qStored's shared side panel (js/qs-sidenav.js): its
+         button folds it to a strip, remembered in this browser. A phone has its own layout, so no drawer -->
+    <qs-sidenav class="directory" id="directory" aria-labelledby="dirTitle" collapsible collapse-label="the programs list" remember="scoutProgramBuilder.directory" drawer="off">
+      <div class="dir-top" data-side-head>
         <div class="dir-heading"><div class="dir-title" id="dirTitle">Programs</div><div class="dir-where" id="dirWhere"></div></div>
         <button class="btn btn-outline btn-sm" id="btnDirNew" title="Start another program for this term or the next, keeping your branding, leaders, columns and lists">
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New
@@ -85,7 +83,7 @@
         <!-- Into a group's library, or out of one (js/account.js: openLibraryBox) -->
         <button class="link-btn" id="btnDirMove" type="button" hidden>Move to a group's library</button>
       </div>
-    </nav>
+    </qs-sidenav>
 
     <main class="workspace">
       <p class="read-only-note" id="readOnlyNote" role="status" hidden></p>
@@ -423,6 +421,7 @@
 
   <script src="/js/qstored-switcher.js?v=20261118-1"></script>
   <script src="/js/qs-frame.js?v=20261201-1"></script>
+  <script src="/js/qs-sidenav.js?v=20261202-1"></script>
   <script src="/js/config.js?v=20261118-1"></script>
   <script src="/js/data.js?v=20261118-1"></script>
   <script src="/js/rich.js?v=20261118-1"></script>
