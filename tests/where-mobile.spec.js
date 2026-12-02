@@ -40,7 +40,7 @@ test("with the Where column hidden, a phone's editor still offers Where, saying 
   await page.evaluate(() => openProgram('lib11111'));
   const first = EXAMPLE.rows.find((r) => !r.noMeeting && !r.autoHoliday);
   await page.click(`.m-row:has-text("${first.activity}")`);
-  await expect(page.locator('[data-style-field="where"]')).toContainText('Not printed: the Where column is hidden.');
+  await expect(page.locator('[data-style-field="where"]')).toContainText("Not printed (the Where column is hidden), but on the family page and in families' calendars.");
   await page.locator('[data-chips="where"] .m-chip').first().click();
   await expect.poll(() => server.programs.get('lib11111').data.rows.find((r) => r.activity === first.activity)).toMatchObject({ space: 'hall', where: 'Main hall' });
   expect(errors).toEqual([]);

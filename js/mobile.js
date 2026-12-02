@@ -301,7 +301,7 @@ function editorHTML(r) {
       const opts = [...spaces.map((x) => ({ value: `space:${x.id}`, html: `<span class="dot place"></span>${esc(x.name)}` })), ...places.map((n) => ({ value: n, html: esc(n) }))];
       const isOther = v && !r.space && !places.includes(v);
       return `<div class="m-field" data-style-field="where" data-row="${esc(r.id)}">${aa('where', esc(label(k)))}${chips('where', [...opts, { value: '', html: 'None' }], cur)}
-        <p class="hint" data-where-hint>${whereHintHTML(r)}</p>${whereShown() ? '' : '<p class="hint">Not printed: the Where column is hidden.</p>'}
+        <p class="hint" data-where-hint>${whereHintHTML(r)}</p>${whereShown() ? '' : '<p class="hint">Not printed (the Where column is hidden), but on the family page and in families\' calendars.</p>'}
         <input type="text" data-f="where" class="m-other" placeholder="Somewhere else, e.g. The oval" value="${isOther ? esc(v) : ''}"></div>`;
     }
     if (k === 'challenge') {
