@@ -370,3 +370,15 @@ test('opened again, the group it knew is there at once, its libraries and progra
   // Each asked for once
   expect(server.calls.filter((c) => c === 'GET /programs?owner=group%3Ag1')).toHaveLength(1);
 });
+
+test("the group's logo, set for every section, over a section's own from before; locked here", async ({ page }) => {
+  const OLD = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  await open(page, {}, (server) => {
+    server.libraries.set('g1', { units: UNITS, region: 'SA', styling: { shared: { logo: null, logoStyle: 'emblem' }, sections: { cubs: { color: '#0B6E4F', logo: OLD, logoStyle: 'named' } } } });
+  });
+  await unit(page, 'banksia').locator('.term-tab.has').click();
+  await expect.poll(() => page.evaluate(() => library.current)).toBe('lib22222');
+  expect(await page.evaluate(() => ({ logo: state.branding.logo, logoStyle: state.branding.logoStyle, color: state.branding.color })))
+    .toEqual({ logo: null, logoStyle: 'emblem', color: '#0B6E4F' });
+  await expect(page.locator('[data-bind="branding.logoStyle"]').first()).toBeDisabled();
+});
