@@ -556,7 +556,7 @@ body.mobile .prog .col-grip { display: none; }
 
 /*
  * Table styles (branding.tableStyle, set on the sheet as data-table). Rounded: a rounded outer edge, darker, with
- * soft lines inside. Open: no column lines, a line between rows, and the heading as a band with rounded ends. The
+ * soft lines inside. Open: no column lines, a soft line between rows (and at the foot), and the heading as a band with rounded ends. The
  * outer edge is drawn on the cells along it (js/app.js: markTableEdges), not the table, so the top edge comes with
  * the heading row on each printed page, as the grid's does.
  */
@@ -580,13 +580,14 @@ body.mobile .prog .col-grip { display: none; }
 .sheet[data-table="open"] .prog thead th.e-l { border-top-left-radius: var(--r); border-bottom-left-radius: var(--r); }
 .sheet[data-table="open"] .prog thead th.e-r { border-top-right-radius: var(--r); border-bottom-right-radius: var(--r); }
 .sheet[data-table="open"] .prog tbody tr:first-child > td { border-top: calc(var(--line) * 2) solid transparent; }
-.sheet[data-table="open"] .prog .e-b::before { --line: 1.2pt; background: #2b2b2b; }
 
 /*
  * Cards: each week a rounded band in a light grey (a highlighted cell keeps its colour), a gap between weeks, a
- * white hairline between cells, and the heading as a band. The gaps take some height; fitting counts them.
+ * white hairline between cells, and the heading as a band. The gaps are kept small, and the cells a little tighter,
+ * so a program fits one page at much the size it does as a grid.
  */
-.sheet[data-table="cards"] .prog { --line: 0pt; --gap: 1.6mm; --r: 2.2mm; --card: #f0f1f4; --hair: .7pt; border-left: 0; }
+.sheet[data-table="cards"] .prog tbody td { padding-top: .2em; padding-bottom: .2em; }
+.sheet[data-table="cards"] .prog { --line: 0pt; --gap: .8mm; --r: 2.2mm; --card: #f0f1f4; --hair: .7pt; border-left: 0; }
 .sheet[data-table="cards"] .prog thead tr:first-child th { border-top: 0; }
 .sheet[data-table="cards"] .prog th::after, .sheet[data-table="cards"] .prog td::after,
 .sheet[data-table="cards"] .prog th::before, .sheet[data-table="cards"] .prog td::before { display: none; }
@@ -708,8 +709,8 @@ body.mobile .prog .col-grip { display: none; }
 .sheet[data-table="rounded"] .doc-notes { border: 1.5pt solid #2b2b2b; border-radius: 2.6mm; padding: .55em .9em; }
 
 .sheet[data-table="open"] .doc-legend span { border: 0; border-radius: 999px; }
-.sheet[data-table="open"] .doc-notes { border: 0; border-top: 1.2pt solid #2b2b2b; padding: .45em .1em 0; }
-.sheet[data-table="open"] .doc-dates { border-top: 1.2pt solid #2b2b2b; padding-top: .45em; }
+.sheet[data-table="open"] .doc-notes { border: 0; border-top: .55pt solid #c7c7cc; padding: .45em .1em 0; }
+.sheet[data-table="open"] .doc-dates { border-top: .55pt solid #c7c7cc; padding-top: .45em; }
 
 .sheet[data-table="cards"] .doc-legend span { border: 0; border-radius: 1.6mm; }
 .sheet[data-table="cards"] .doc-notes, .sheet[data-table="cards"] .doc-dates { border: 0; border-radius: 2.2mm; background: #f0f1f4; padding: .55em .9em; }
