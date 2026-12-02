@@ -87,6 +87,15 @@ body.cal-open .appbar-actions > :not(#btnHelp) { display: none !important; }
 .cal-sw-ph { background: #fdecec; border: .25mm solid #e3a5a5; box-sizing: border-box; }
 .cal-sw-hols { background: #e8edf4; border: .25mm solid #b9c3d3; box-sizing: border-box; }
 .cal-notes { margin-top: 1.2mm; white-space: pre-line; }
+/* Each unit's leaders and their contacts (Title and notes), under the key: a line a unit, in columns if there's room */
+.cal-leaders { display: grid; grid-template-columns: repeat(auto-fill, minmax(88mm, 1fr)); gap: .6mm 6mm; margin-top: 1.4mm; }
+.cal-leaders-unit { min-width: 0; }
+.cal-leaders-unit b { margin-right: 1.2mm; }
+.cal-leader { white-space: nowrap; }
+.cal-contact { color: #555; font-variant-numeric: tabular-nums; }
+.cal-sep { color: #999; }
+.m-cal .cal-leaders { display: block; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.m-cal .cal-leaders-unit { margin-bottom: 6px; }
 .cal-overfull .cal-weeks { box-shadow: inset 0 -1.5mm 0 #f5c2c2; }
 
 /* The group event form */

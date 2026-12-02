@@ -126,7 +126,22 @@ const calUnits = () => {
   return (cal.data?.units || []).slice().sort((a, b) => order(a.section) - order(b.section) || a.name.localeCompare(b.name));
 };
 const calUnitColor = (u) => u?.color || SECTIONS[u?.section]?.color || '#8e8e93';
-const calCalendar = () => cal.data?.calendar || { title: '', events: [], hidden: [], notes: '', updatedAt: null };
+const calCalendar = () => cal.data?.calendar || { title: '', showLeaders: false, events: [], hidden: [], notes: '', updatedAt: null };
+
+/**
+ * Each unit's leaders and their contacts, for the printout's foot, if it lists them (Title and notes): as each
+ * unit's program lists them (none for a unit whose program keeps them off its own printout).
+ */
+function calLeadersHTML() {
+  if (!calCalendar().showLeaders || !cal.data) return '';
+  const byUnit = new Map((cal.data.programs || []).map((p) => [p.unit, p.leaders || []]));
+  const units = calUnits().filter((u) => byUnit.get(u.id)?.length);
+  if (!units.length) return '';
+  return `<div class="cal-leaders">${units.map((u) => `<div class="cal-leaders-unit">
+    <span class="cal-swatch" style="--c:${esc(calUnitColor(u))}"></span><b>${esc(u.name)}</b>
+    ${byUnit.get(u.id).map((l) => `<span class="cal-leader">${esc(l.name)}${l.contact ? ` <span class="cal-contact">${esc(l.contact)}</span>` : ''}</span>`).join('<span class="cal-sep"> · </span>')}
+  </div>`).join('')}</div>`;
+}
 const calCanEdit = () => !!cal.data?.canEdit;
 const calTermOver = () => { const t = calTermDates(); return !!(t?.known && t.end < todayISO()); };
 const calWritable = () => calCanEdit() && !!cal.data?.plan && !calTermOver();
@@ -254,7 +269,7 @@ function calPageHTML(weeks, ctx, n, of) {
     </header>
     <div class="cal-days"><span></span>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<span>${d}</span>`).join('')}</div>
     <div class="cal-weeks">${weeks.map((w) => calWeekHTML(w, ctx)).join('')}</div>
-    <footer class="cal-foot">${calKeyHTML(t)}${notes ? `<div class="cal-notes">${esc(notes)}</div>` : ''}</footer>
+    <footer class="cal-foot">${calKeyHTML(t)}${calLeadersHTML()}${notes ? `<div class="cal-notes">${esc(notes)}</div>` : ''}</footer>
   </section>`;
 }
 
@@ -442,7 +457,7 @@ async function changeCalendar(change) {
   try {
     let current = calCalendar();
     for (let attempt = 0; attempt < 2; attempt++) {
-      const base = { title: current.title || '', events: current.events || [], hidden: current.hidden || [], notes: current.notes || '' };
+      const base = { title: current.title || '', showLeaders: !!current.showLeaders, events: current.events || [], hidden: current.hidden || [], notes: current.notes || '' };
       const next = change(base);
       const r = await api('PUT', `/groups/${encodeURIComponent(cal.gid)}/calendar/${calKey()}`, {
         body: { ...next, termEnd: t?.known ? t.end : null, base: current.updatedAt ?? null },
@@ -538,10 +553,12 @@ async function editCalSettings() {
     title: 'Title and notes',
     body: `<div class="cal-form">
       <label class="field"><span>Title</span><input id="csTitle" maxlength="120" value="${esc(c.title || '')}" placeholder="${esc(`${calGroupName() || 'Group'} calendar`)}"></label>
-      <label class="field"><span>Notes, printed at its foot (optional)</span><textarea id="csNotes" rows="3" maxlength="2000" placeholder="Contacts, the hall's address, anything for every unit">${esc(c.notes || '')}</textarea></label>
+      <label class="check"><input type="checkbox" id="csLeaders"${c.showLeaders ? ' checked' : ''}> Each unit's leaders and their contacts, at its foot</label>
+      <p class="hint">As each unit's program lists them: a unit whose program keeps its leaders off its own printout has none here.</p>
+      <label class="field"><span>Notes, printed at its foot (optional)</span><textarea id="csNotes" rows="3" maxlength="2000" placeholder="The hall's address, anything for every unit">${esc(c.notes || '')}</textarea></label>
     </div>`,
     buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' }, { label: 'Save', value: 'save', cls: 'btn-primary' }],
-    read: () => ({ title: $('#csTitle').value.trim(), notes: $('#csNotes').value.trim() }),
+    read: () => ({ title: $('#csTitle').value.trim(), showLeaders: $('#csLeaders').checked, notes: $('#csNotes').value.trim() }),
   });
   if (done?.value === 'save') await changeCalendar((x) => ({ ...x, ...done.read }));
 }
@@ -721,7 +738,7 @@ function renderMobileCalendar() {
         const n = calTermWeek(t, w.days[0]) ?? w.number;
         return `<section class="m-cal-week"><h3>${inTerm ? `Week ${n}` : 'Holidays'} <span>${esc(rangeText(w.days[0], w.days[6]))}</span></h3>${days || '<p class="hint">Nothing on.</p>'}</section>`;
       }).join('')}
-      ${cal.data ? calKeyHTML(t || { known: false }) : ''}
+      ${cal.data ? calKeyHTML(t || { known: false }) + calLeadersHTML() : ''}
     </main>`;
   $('#mCalBack', box).onclick = closeCalendar;
   const add = $('#mCalAdd', box);
