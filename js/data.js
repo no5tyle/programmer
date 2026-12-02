@@ -118,6 +118,9 @@ const DEFAULT_PATROLS = [
   { name: 'Orange', color: '#F08A24' },
 ];
 
+/** The table styles: Grid (classic) and Open. */
+const TABLE_STYLES = ['classic', 'open'];
+
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

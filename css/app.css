@@ -555,24 +555,10 @@ body.mobile .prog .col-grip { display: none; }
 .prog thead { display: table-header-group; }
 
 /*
- * Table styles (branding.tableStyle, set on the sheet as data-table). Rounded: a rounded outer edge, darker, with
- * soft lines inside. Open: no column lines, a soft line between rows (and at the foot), and the heading as a band with rounded ends. The
- * outer edge is drawn on the cells along it (js/app.js: markTableEdges), not the table, so the top edge comes with
- * the heading row on each printed page, as the grid's does.
+ * Table styles (branding.tableStyle, set on the sheet as data-table): Grid, the lines above; Open: no column lines,
+ * a soft line between rows (and at the foot), and the heading as a band with rounded ends (its ends found by
+ * js/app.js: markTableEdges, whatever the columns' order).
  */
-.sheet[data-table="rounded"] .prog { --line: .6pt; --line-color: #c7c7cc; --edge: 1.5pt; --edge-color: #2b2b2b; --r: 2.6mm; border-left: 0; }
-.sheet[data-table="rounded"] .prog thead tr:first-child th { border-top: var(--edge) solid var(--edge-color); }
-/* The edge takes its width from the cell's padding, not its text, so nothing wraps for it */
-.sheet[data-table="rounded"] .prog .e-l { border-left: var(--edge) solid var(--edge-color); padding-left: max(0px, calc(.4em - var(--edge))); }
-.sheet[data-table="rounded"] .prog .e-r { border-right: var(--edge) solid var(--edge-color); padding-right: max(0px, calc(.4em - var(--edge))); }
-.sheet[data-table="rounded"] .prog .e-b { border-bottom: var(--edge) solid var(--edge-color); }
-.sheet[data-table="rounded"] .prog .e-r::after, .sheet[data-table="rounded"] .prog .e-b::before { display: none; }
-.sheet[data-table="rounded"] .prog .e-t.e-l { border-top-left-radius: var(--r); }
-.sheet[data-table="rounded"] .prog .e-t.e-r { border-top-right-radius: var(--r); }
-.sheet[data-table="rounded"] .prog .e-b.e-l { border-bottom-left-radius: var(--r); }
-.sheet[data-table="rounded"] .prog .e-b.e-r { border-bottom-right-radius: var(--r); }
-.sheet[data-table="rounded"] .prog thead th::before { background: #8e8e93; }
-
 .sheet[data-table="open"] .prog { --line: .55pt; --line-color: #c7c7cc; --r: 2mm; border-left: 0; }
 .sheet[data-table="open"] .prog thead tr:first-child th { border-top: 0; }
 .sheet[data-table="open"] .prog th::after, .sheet[data-table="open"] .prog td::after { display: none; }
@@ -581,36 +567,8 @@ body.mobile .prog .col-grip { display: none; }
 .sheet[data-table="open"] .prog thead th.e-r { border-top-right-radius: var(--r); border-bottom-right-radius: var(--r); }
 .sheet[data-table="open"] .prog tbody tr:first-child > td { border-top: calc(var(--line) * 2) solid transparent; }
 
-/*
- * Cards: each week a rounded band in a light grey (a highlighted cell keeps its colour), a gap between weeks, a
- * white hairline between cells, and the heading as a band. The gaps are kept small, and the cells a little tighter,
- * so a program fits one page at much the size it does as a grid.
- */
-.sheet[data-table="cards"] .prog tbody td { padding-top: .2em; padding-bottom: .2em; }
-.sheet[data-table="cards"] .prog { --line: 0pt; --gap: .8mm; --r: 2.2mm; --card: #f0f1f4; --hair: .7pt; border-left: 0; }
-.sheet[data-table="cards"] .prog thead tr:first-child th { border-top: 0; }
-.sheet[data-table="cards"] .prog th::after, .sheet[data-table="cards"] .prog td::after,
-.sheet[data-table="cards"] .prog th::before, .sheet[data-table="cards"] .prog td::before { display: none; }
-/* A cell's colour stays inside it, clear of the gap and hairlines: a highlight (an inline background) included */
-.sheet[data-table="cards"] .prog th, .sheet[data-table="cards"] .prog td { background-clip: padding-box !important; }
-.sheet[data-table="cards"] .prog thead th.e-l { border-top-left-radius: var(--r); border-bottom-left-radius: var(--r); }
-.sheet[data-table="cards"] .prog thead th.e-r { border-top-right-radius: var(--r); border-bottom-right-radius: var(--r); }
-.sheet[data-table="cards"] .prog tbody td { background-color: var(--card); }
-.sheet[data-table="cards"] .prog tbody td:not(.e-l) { border-left: var(--hair) solid #fff; }
-.sheet[data-table="cards"] .prog tbody tr:not([data-wk-first]) > td { border-top: var(--hair) solid #fff; }
-.sheet[data-table="cards"] .prog tbody tr[data-wk-first] > td { border-top: var(--gap) solid transparent; }
-/* A week's top corners: the gap above it is the cell's own (transparent) top border, so the curve is that much taller */
-.sheet[data-table="cards"] .prog tbody .g-t.e-l { border-top-left-radius: var(--r) calc(var(--r) + var(--gap)); }
-.sheet[data-table="cards"] .prog tbody .g-t.e-r { border-top-right-radius: var(--r) calc(var(--r) + var(--gap)); }
-.sheet[data-table="cards"] .prog tbody .g-b.e-l { border-bottom-left-radius: var(--r); }
-.sheet[data-table="cards"] .prog tbody .g-b.e-r { border-bottom-right-radius: var(--r); }
-.sheet[data-table="cards"] .prog tbody tr[data-wk-first] > td { border-top-color: transparent; }
-.sheet[data-table="cards"] .prog tr.no-meeting td.c-break { background: #e6e6ea; }
-.sheet[data-table="cards"] .prog tr.no-meeting td.c-date { background: #e6e6ea; }
-
 /* Striped: every other week lightly shaded; a highlighted cell keeps its colour */
 .sheet.striped .prog tbody tr[data-stripe] > td:not([style*="background"]) { background-color: #f2f3f6; }
-.sheet.striped[data-table="cards"] .prog tbody tr[data-stripe] > td:not([style*="background"]) { background-color: #e2e4ea; }
 .prog tr { break-inside: avoid; page-break-inside: avoid; }
 .prog .c-week { font-weight: 800; }
 .prog .c-week .wk, .prog th .th-l { display: inline-block; }
@@ -702,18 +660,11 @@ body.mobile .prog .col-grip { display: none; }
 
 /*
  * What's around the table follows its style: the highlights' key, the notes box and the dates. Grid keeps the
- * square boxes; Rounded rounds them, with the table's bold edge on the notes; Open has pill-shaped keys and the
- * notes under a rule, like the table's foot; Cards makes the notes and dates cards like its weeks.
+ * square boxes; Open has pill-shaped keys, and the notes and dates under a soft line, like the table's rows.
  */
-.sheet[data-table="rounded"] .doc-legend span { border-radius: 1.4mm; border-color: rgba(0, 0, 0, .28); }
-.sheet[data-table="rounded"] .doc-notes { border: 1.5pt solid #2b2b2b; border-radius: 2.6mm; padding: .55em .9em; }
-
 .sheet[data-table="open"] .doc-legend span { border: 0; border-radius: 999px; }
 .sheet[data-table="open"] .doc-notes { border: 0; border-top: .55pt solid #c7c7cc; padding: .45em .1em 0; }
 .sheet[data-table="open"] .doc-dates { border-top: .55pt solid #c7c7cc; padding-top: .45em; }
-
-.sheet[data-table="cards"] .doc-legend span { border: 0; border-radius: 1.6mm; }
-.sheet[data-table="cards"] .doc-notes, .sheet[data-table="cards"] .doc-dates { border: 0; border-radius: 2.2mm; background: #f0f1f4; padding: .55em .9em; }
 
 /* Screen-only editing affordances */
 @media screen {
