@@ -581,6 +581,35 @@ body.mobile .prog .col-grip { display: none; }
 .sheet[data-table="open"] .prog thead th.e-r { border-top-right-radius: var(--r); border-bottom-right-radius: var(--r); }
 .sheet[data-table="open"] .prog tbody tr:first-child > td { border-top: calc(var(--line) * 2) solid transparent; }
 .sheet[data-table="open"] .prog .e-b::before { --line: 1.2pt; background: #2b2b2b; }
+
+/*
+ * Cards: each week a rounded band in a light grey (a highlighted cell keeps its colour), a gap between weeks, a
+ * white hairline between cells, and the heading as a band. The gaps take some height; fitting counts them.
+ */
+.sheet[data-table="cards"] .prog { --line: 0pt; --gap: 1.6mm; --r: 2.2mm; --card: #f0f1f4; --hair: .7pt; border-left: 0; }
+.sheet[data-table="cards"] .prog thead tr:first-child th { border-top: 0; }
+.sheet[data-table="cards"] .prog th::after, .sheet[data-table="cards"] .prog td::after,
+.sheet[data-table="cards"] .prog th::before, .sheet[data-table="cards"] .prog td::before { display: none; }
+/* A cell's colour stays inside it, clear of the gap and hairlines: a highlight (an inline background) included */
+.sheet[data-table="cards"] .prog th, .sheet[data-table="cards"] .prog td { background-clip: padding-box !important; }
+.sheet[data-table="cards"] .prog thead th.e-l { border-top-left-radius: var(--r); border-bottom-left-radius: var(--r); }
+.sheet[data-table="cards"] .prog thead th.e-r { border-top-right-radius: var(--r); border-bottom-right-radius: var(--r); }
+.sheet[data-table="cards"] .prog tbody td { background-color: var(--card); }
+.sheet[data-table="cards"] .prog tbody td:not(.e-l) { border-left: var(--hair) solid #fff; }
+.sheet[data-table="cards"] .prog tbody tr:not([data-wk-first]) > td { border-top: var(--hair) solid #fff; }
+.sheet[data-table="cards"] .prog tbody tr[data-wk-first] > td { border-top: var(--gap) solid transparent; }
+/* A week's top corners: the gap above it is the cell's own (transparent) top border, so the curve is that much taller */
+.sheet[data-table="cards"] .prog tbody .g-t.e-l { border-top-left-radius: var(--r) calc(var(--r) + var(--gap)); }
+.sheet[data-table="cards"] .prog tbody .g-t.e-r { border-top-right-radius: var(--r) calc(var(--r) + var(--gap)); }
+.sheet[data-table="cards"] .prog tbody .g-b.e-l { border-bottom-left-radius: var(--r); }
+.sheet[data-table="cards"] .prog tbody .g-b.e-r { border-bottom-right-radius: var(--r); }
+.sheet[data-table="cards"] .prog tbody tr[data-wk-first] > td { border-top-color: transparent; }
+.sheet[data-table="cards"] .prog tr.no-meeting td.c-break { background: #e6e6ea; }
+.sheet[data-table="cards"] .prog tr.no-meeting td.c-date { background: #e6e6ea; }
+
+/* Striped: every other week lightly shaded; a highlighted cell keeps its colour */
+.sheet.striped .prog tbody tr[data-stripe] > td:not([style*="background"]) { background-color: #f2f3f6; }
+.sheet.striped[data-table="cards"] .prog tbody tr[data-stripe] > td:not([style*="background"]) { background-color: #e2e4ea; }
 .prog tr { break-inside: avoid; page-break-inside: avoid; }
 .prog .c-week { font-weight: 800; }
 .prog .c-week .wk, .prog th .th-l { display: inline-block; }
@@ -670,6 +699,21 @@ body.mobile .prog .col-grip { display: none; }
 .doc-notes b { font-weight: 800; }
 .doc-footer { margin-top: 2mm; font-size: max(7pt, calc(var(--fs) * .85)); color: #444; }
 
+/*
+ * What's around the table follows its style: the highlights' key, the notes box and the dates. Grid keeps the
+ * square boxes; Rounded rounds them, with the table's bold edge on the notes; Open has pill-shaped keys and the
+ * notes under a rule, like the table's foot; Cards makes the notes and dates cards like its weeks.
+ */
+.sheet[data-table="rounded"] .doc-legend span { border-radius: 1.4mm; border-color: rgba(0, 0, 0, .28); }
+.sheet[data-table="rounded"] .doc-notes { border: 1.5pt solid #2b2b2b; border-radius: 2.6mm; padding: .55em .9em; }
+
+.sheet[data-table="open"] .doc-legend span { border: 0; border-radius: 999px; }
+.sheet[data-table="open"] .doc-notes { border: 0; border-top: 1.2pt solid #2b2b2b; padding: .45em .1em 0; }
+.sheet[data-table="open"] .doc-dates { border-top: 1.2pt solid #2b2b2b; padding-top: .45em; }
+
+.sheet[data-table="cards"] .doc-legend span { border: 0; border-radius: 1.6mm; }
+.sheet[data-table="cards"] .doc-notes, .sheet[data-table="cards"] .doc-dates { border: 0; border-radius: 2.2mm; background: #f0f1f4; padding: .55em .9em; }
+
 /* Screen-only editing affordances */
 @media screen {
   .prog { --line: 1px; }  /* crisp on screen; 1pt in print */
@@ -683,6 +727,8 @@ body.mobile .prog .col-grip { display: none; }
 /* ================================================================ Print */
 /* While the app draws the sheet into a PDF: no screen-only prompts, plain week-off shading. */
 .sheet.capture .prog .ph, .sheet.capture .prog .ed:empty::before, .sheet.capture .doc-group .ph { display: none !important; }
+/* The PDF maker draws a pseudo-element's text whether it's hidden or not: an empty cell's prompt has none there */
+.sheet.capture .prog .ed:empty::before { content: none !important; }
 .sheet.capture .prog tr.no-meeting td.c-break { background: #ececec; }
 
 @media print {

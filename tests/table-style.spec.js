@@ -79,3 +79,81 @@ for (const style of ['rounded', 'open']) {
     expect(pdfPages(fs.readFileSync(file))).toBe(1);
   });
 }
+
+test("Cards: a week is one band, the same height across its row, highlights included, with a gap between weeks", async ({ page }) => {
+  await page.evaluate(() => {
+    const r = state.rows.find((x) => !x.noMeeting && !x.emptyWeek);
+    state.rows.splice(state.rows.indexOf(r) + 1, 0, newRow(r.date, { activity: 'Second thing' }));
+    state.branding.tableStyle = 'cards';
+    save(); renderAll();
+  });
+  // Every cell in a week's first row is painted from the same top (a highlight's colour stays out of the gap)
+  const tops = await page.$$eval('.prog tbody tr[data-wk-first]', (trs) => trs.slice(0, 4).map((tr) => [...new Set([...tr.cells].map((c) => {
+    const cs = getComputedStyle(c);
+    return Math.round((c.getBoundingClientRect().top + parseFloat(cs.borderTopWidth) * (cs.backgroundClip === 'padding-box' ? 1 : 0)) * 10) / 10;
+  }))].length));
+  expect(tops).toEqual([1, 1, 1, 1]);
+  expect(await page.$$eval('.prog tbody td[style*="background"]', (tds) => [...new Set(tds.map((t) => getComputedStyle(t).backgroundClip))])).toEqual(['padding-box']);
+  // The week of two: its week cell spans both, rounded top and bottom; its second row has no gap above it
+  const weekCell = page.locator('.prog tbody tr[data-wk-first] td.c-week').first();
+  await expect(weekCell).toHaveClass(/g-t/);
+  await expect(weekCell).toHaveClass(/g-b/);
+  const second = page.locator('.prog tr:has-text("Second thing") td').first();
+  expect(parseFloat(await css(second, 'borderTopWidth'))).toBeLessThan(2);
+  expect(parseFloat(await css(page.locator('.prog tbody tr[data-wk-first] td').nth(3), 'borderTopWidth'))).toBeGreaterThan(4);
+});
+
+test('shading every other week: under the highlights, a week shaded together, in any style', async ({ page }) => {
+  await page.check('[data-bind="branding.striped"]');
+  await expect(page.locator('#sheet')).toHaveClass(/striped/);
+  const shaded = await page.$$eval('.prog tbody tr', (trs) => trs.map((tr) => {
+    const plain = [...tr.cells].find((c) => !c.getAttribute('style')?.includes('background') && c.matches('.c-description, .c-uniform'));
+    return plain ? getComputedStyle(plain).backgroundColor : null;
+  }).filter(Boolean));
+  expect(shaded.slice(0, 4)).toEqual(['rgba(0, 0, 0, 0)', 'rgb(242, 243, 246)', 'rgba(0, 0, 0, 0)', 'rgb(242, 243, 246)']);
+  // A highlighted cell keeps its colour
+  const hl = page.locator('.prog tbody tr[data-stripe] td[style*="background"]').first();
+  expect(await css(hl, 'backgroundColor')).not.toBe('rgb(242, 243, 246)');
+  await page.selectOption('[data-bind="branding.tableStyle"]', 'cards');
+  expect(await css(page.locator('.prog tbody tr[data-stripe] td.c-description').first(), 'backgroundColor')).toBe('rgb(226, 228, 234)');
+});
+
+test("the key, notes and dates follow the table's style", async ({ page }) => {
+  await page.evaluate(() => {
+    state.extras.dates = [{ id: 'd1', what: 'Gang Show', when: '', date: '2026-11-21', endDate: '' }];
+    state.extras.notes = [{ id: 'n1', heading: 'Uniform:', text: 'full uniform every week.' }];
+    save(); renderAll();
+  });
+  const notes = page.locator('.doc-notes'), key = page.locator('.doc-legend span').first(), dates = page.locator('.doc-dates');
+  expect(await css(notes, 'borderTopLeftRadius')).toBe('0px');
+  await page.selectOption('[data-bind="branding.tableStyle"]', 'rounded');
+  expect(parseFloat(await css(notes, 'borderTopLeftRadius'))).toBeGreaterThan(5);
+  expect(parseFloat(await css(notes, 'borderLeftWidth'))).toBe(2);   // 1.5pt, the table's edge
+  expect(parseFloat(await css(key, 'borderTopLeftRadius'))).toBeGreaterThan(3);
+  await page.selectOption('[data-bind="branding.tableStyle"]', 'open');
+  expect(await css(notes, 'borderLeftWidth')).toBe('0px');
+  expect(parseFloat(await css(notes, 'borderTopWidth'))).toBeGreaterThanOrEqual(1);
+  expect(await css(key, 'borderTopWidth')).toBe('0px');
+  await page.selectOption('[data-bind="branding.tableStyle"]', 'cards');
+  for (const box of [notes, dates]) expect(await css(box, 'backgroundColor')).toBe('rgb(240, 241, 244)');
+});
+
+test("an empty cell's prompt isn't in the app-made PDF", async ({ page }) => {
+  await page.evaluate(() => {
+    const r = state.rows.find((x) => !x.noMeeting && !x.emptyWeek);
+    state.rows.splice(state.rows.indexOf(r) + 1, 0, newRow(r.date, { activity: 'Second thing' }));
+    save(); renderAll();
+  });
+  // As the PDF's copy of the page is (.capture): an empty cell's prompt has no text to draw
+  const prompts = await page.evaluate(() => {
+    const sheet = document.querySelector('#sheet');
+    const empty = [...sheet.querySelectorAll('.prog .ed')].filter((e) => !e.textContent);
+    const before = empty.map((e) => getComputedStyle(e, '::before').content);
+    sheet.classList.add('capture');
+    const during = empty.map((e) => getComputedStyle(e, '::before').content);
+    sheet.classList.remove('capture');
+    return { before: before.includes('"Add a description"'), during: [...new Set(during)] };
+  });
+  expect(prompts.before).toBe(true);
+  expect(prompts.during).toEqual(['none']);
+});
