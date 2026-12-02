@@ -382,3 +382,33 @@ test("the group's logo, set for every section, over a section's own from before;
     .toEqual({ logo: null, logoStyle: 'emblem', color: '#0B6E4F' });
   await expect(page.locator('[data-bind="branding.logoStyle"]').first()).toBeDisabled();
 });
+
+test("no Edit button on what the group's styling sets; still on what's the program's own", async ({ page }) => {
+  await open(page);
+  await unit(page, 'banksia').locator('.term-tab.has').click();
+  await expect.poll(() => page.evaluate(() => library.current)).toBe('lib22222');
+  await page.evaluate(() => { state.branding.footerText = 'Our own footer'; save(); renderAll(); });
+  // The group sets the group name (and the section's name, so the title's), and its logo here
+  await expect(page.locator('[data-bind="branding.groupName"]').first()).toBeDisabled();
+  await page.hover('#sheet .doc-group');
+  await expect(page.locator('#editChip')).toBeHidden();
+  await expect(page.locator('#sheet .edit-hover')).toHaveCount(0);
+  // The program's own: offered
+  await page.hover('#sheet .doc-footer');
+  await expect(page.locator('#editChip')).toBeVisible();
+  await expect(page.locator('#editChip')).toHaveAttribute('aria-label', 'Edit the footer in Settings');
+  // Back on the group's: gone again
+  await page.hover('#sheet .doc-group');
+  await expect(page.locator('#editChip')).toBeHidden();
+});
+
+test('with a logo the group sets, no Edit button on the logo', async ({ page }) => {
+  await open(page, {}, (server) => {
+    server.libraries.set('g1', { units: UNITS, region: 'SA', styling: { shared: { logo: null, logoStyle: 'emblem' }, sections: {} } });
+  });
+  await unit(page, 'banksia').locator('.term-tab.has').click();
+  await expect.poll(() => page.evaluate(() => library.current)).toBe('lib22222');
+  await expect(page.locator('#btnLogo')).toBeDisabled();
+  await page.hover('#sheet .doc-logo');
+  await expect(page.locator('#editChip')).toBeHidden();
+});
