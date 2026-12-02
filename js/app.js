@@ -181,7 +181,7 @@ function defaultState() {
     v: 1,
     branding: {
       groupName: '', section: 'cubs', sectionName: 'Cubs', color: SECTIONS.cubs.color,
-      titleTemplate: '{section} Program – Term {term} {year}', titleColor: 'dark', headerStyle: 'tint', tableStyle: 'classic',
+      titleTemplate: '{section} Program – Term {term} {year}', titleColor: 'dark', headerStyle: 'tint', tableStyle: 'classic', striped: false,
       font: 'Nunito', logo: null, logoStyle: 'named', versionText: '', footerText: '', headerNote: '', leadersLabel: 'Leaders:', showLeaders: true,
       leaders: [{ name: 'Leader name', phone: '0400 000 000' }, { name: 'Leader name', phone: '0400 000 000' }],
     },
@@ -1404,6 +1404,8 @@ function renderSheet() {
   sheet.style.setProperty('--title', titleColor);
   // The table's look: the grid (classic), a rounded outer edge with soft lines inside, or open (no column lines)
   sheet.dataset.table = TABLE_STYLES.includes(b.tableStyle) ? b.tableStyle : 'classic';
+  // Every other week lightly shaded, under the rows' own highlights
+  sheet.classList.toggle('striped', b.striped === true);
   sheet.style.setProperty('--doc-font', b.font === 'Arial' ? 'Arial, Helvetica, sans-serif' : `'${b.font}', Arial, sans-serif`);
   sheet.style.setProperty('--hfs', `${Math.max(9, o.maxFont)}pt`);
 
@@ -1424,7 +1426,7 @@ function renderSheet() {
 
   const groups = weekGroups();
 
-  const body = groups.map((g) => g.rows.map((r, i) => {
+  const body = groups.map((g, gi) => g.rows.map((r, i) => {
     const cat = state.categories.find((c) => c.id === r.category);
     const spanCols = cols.filter((c) => c.key !== 'week' && c.key !== 'date').length;
     const ws = i === 0 ? rowWeekStart(r) : null;
@@ -1456,7 +1458,9 @@ function renderSheet() {
       return `<td class="c-week${wcls}" rowspan="${g.rows.length}" data-align="${wst?.a || c.align || 'center'}"${ws ? ` data-week="${toISO(ws)}"` : ''}${wstyle}><span class="wk">${esc(label)}</span>${add}</td>`;
     }).join('');
     const cls = [r.noMeeting && 'no-meeting', r.emptyWeek && 'empty-week', i > 0 && cols[0]?.key === 'week' && 'cont'].filter(Boolean).join(' ');
-    return `<tr data-id="${r.id}"${cls ? ` class="${cls}"` : ''}>${cells}</tr>`;
+    // A week's first and last rows (Cards draws a week as one band), and every other week (striped)
+    const wk = `${i === 0 ? ' data-wk-first' : ''}${i === g.rows.length - 1 ? ' data-wk-last' : ''}${gi % 2 ? ' data-stripe' : ''}`;
+    return `<tr data-id="${r.id}"${cls ? ` class="${cls}"` : ''}${wk}>${cells}</tr>`;
   }).join('')).join('');
 
   sheet.innerHTML = `
@@ -1487,13 +1491,13 @@ function renderSheet() {
   renderNotes();
 }
 
-/** The table styles: Grid (classic), Rounded and Open. */
-const TABLE_STYLES = ['classic', 'rounded', 'open'];
+/** The table styles: Grid (classic), Rounded, Open and Cards. */
+const TABLE_STYLES = ['classic', 'rounded', 'open', 'cards'];
 
 /**
  * Marks each cell on the table's outer edge (e-l, e-r, e-t, e-b), counting the cells that span rows (a week's) and
  * columns (a week off), whatever the columns' order: the Rounded and Open styles draw the outside edge and round
- * its corners on these cells.
+ * its corners on these cells. Also each cell at the top or bottom of its week (g-t, g-b), for Cards' bands.
  */
 function markTableEdges(table) {
   if (!table) return;
@@ -1510,6 +1514,8 @@ function markTableEdges(table) {
       cell.classList.toggle('e-r', ci + cs >= width);
       cell.classList.toggle('e-t', ri === 0);
       cell.classList.toggle('e-b', ri + rs >= rows.length);
+      cell.classList.toggle('g-t', tr.hasAttribute('data-wk-first'));
+      cell.classList.toggle('g-b', !!rows[ri + rs - 1]?.hasAttribute('data-wk-last'));
       ci += cs;
     }
   });
