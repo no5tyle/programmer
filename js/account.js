@@ -1348,7 +1348,10 @@ function libraryBranding(s, owner) {
   const st = lib.styling;
   if (st) {
     Object.assign(out, st.shared || {});
-    Object.assign(out, st.sections?.[out.section || s.branding.section] || {});
+    // A section's own (its colour, and a logo from before the logo was the group's), the group's logo over that
+    const own = { ...(st.sections?.[out.section || s.branding.section] || {}) };
+    for (const k of ['logo', 'logoStyle']) if (st.shared?.[k] !== undefined) delete own[k];
+    Object.assign(out, own);
   }
   return out;
 }
