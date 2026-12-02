@@ -241,7 +241,12 @@ test('a crowded week still fits its page, in smaller text', async ({ page }) => 
   const fs1 = await first.evaluate((e) => parseFloat(e.style.getPropertyValue('--cal-fs')));
   const fs2 = await page.locator('.cal-page').nth(1).evaluate((e) => parseFloat(e.style.getPropertyValue('--cal-fs')));
   expect(fs1).toBeLessThan(9);
-  expect(fs2).toBe(9);
+  expect(fs2).toBe(fs1);   // the same size of text throughout
+  // Too full for every week to be the same height: that week's taller, the rest the same as each other
+  await expect(first).toHaveClass(/cal-uneven/);
+  const heights = await weekHeights(page);
+  expect(heights[3]).toBeGreaterThan(heights[0]);
+  expect(new Set(heights.slice(0, 3)).size).toBe(1);
 });
 
 test('saves as a PDF on two A4 pages or one A3 sheet (the paper remembered), and as a calendar file', async ({ page }, info) => {
@@ -268,7 +273,7 @@ test('saves as a PDF on two A4 pages or one A3 sheet (the paper remembered), and
   await page.click('.dir-cal');
   await expect(page.locator('[data-cal-paper="a3"]')).toHaveAttribute('aria-pressed', 'true');
   await page.selectOption('#calTerm', '2027-1');
-  await expect(page.locator('.cal-page')).toHaveCount(2);
+  await expect(page.locator('.cal-page')).toHaveCount(1);
 
   const ics = (await save('ics')).buf.toString();
   expect(ics).toContain('SUMMARY:Kingfisher Scouts: Overnight hike');
@@ -309,4 +314,41 @@ test('on a phone: the week by week list, opened from the programs menu', async (
   await page.click('#mCalBack');
   await expect(page.locator('#mCal')).toBeHidden();
   await expect(page.locator('#mApp')).toBeVisible();
+});
+
+/** Each week's height on the page, in CSS pixels. */
+const weekHeights = (page) => page.$$eval('.cal-week', (ws) => ws.map((w) => Math.round(w.getBoundingClientRect().height / (w.closest('.cal-sheet').getBoundingClientRect().height / w.closest('.cal-sheet').offsetHeight) * 10) / 10));
+
+test('on A3: one sheet, every week under one heading, every week the same height', async ({ page }) => {
+  await open(page);
+  await openTerm1(page);
+  await page.click('[data-cal-paper="a3"]');
+  await expect(page.locator('.cal-page')).toHaveCount(1);
+  await expect(page.locator('.cal-head')).toHaveCount(1);
+  await expect(page.locator('.cal-days')).toHaveCount(1);
+  await expect(page.locator('.cal-foot')).toHaveCount(1);
+  await expect(page.locator('.cal-pageno')).toHaveCount(0);
+  await expect(page.locator('.cal-week')).toHaveCount(11);
+  const heights = await weekHeights(page);
+  expect(new Set(heights).size).toBe(1);
+  // The weeks fill the sheet: the last one ends at the foot
+  const gap = await page.evaluate(() => {
+    const weeks = document.querySelector('.cal-weeks').getBoundingClientRect();
+    const last = [...document.querySelectorAll('.cal-week')].at(-1).getBoundingClientRect();
+    return (weeks.bottom - last.bottom) / weeks.height;
+  });
+  expect(gap).toBeLessThan(0.02);
+});
+
+test('on two A4 pages, every week is the same height on both, even with one week much fuller', async ({ page }) => {
+  const many = Array.from({ length: 4 }, (_, n) => ({ id: `e${n}`, title: `Busy thing ${n + 1}`, start: '2027-02-17', end: '', time: '6pm', where: 'Hall', units: 'all' }));
+  await open(page, { calendar: { events: many } });
+  await openTerm1(page);
+  const heights = await weekHeights(page);
+  expect(heights).toHaveLength(11);
+  expect(new Set(heights).size).toBe(1);
+  // One size of text throughout
+  const sizes = await page.$$eval('.cal-page', (ps) => ps.map((p) => p.style.getPropertyValue('--cal-fs')));
+  expect(new Set(sizes).size).toBe(1);
+  await expect(page.locator('.cal-page.cal-overfull, .cal-page.cal-uneven')).toHaveCount(0);
 });
