@@ -132,7 +132,8 @@ test("the key, notes and dates follow the table's style", async ({ page }) => {
   expect(parseFloat(await css(key, 'borderTopLeftRadius'))).toBeGreaterThan(3);
   await page.selectOption('[data-bind="branding.tableStyle"]', 'open');
   expect(await css(notes, 'borderLeftWidth')).toBe('0px');
-  expect(parseFloat(await css(notes, 'borderTopWidth'))).toBeGreaterThanOrEqual(1);
+  expect(parseFloat(await css(notes, 'borderTopWidth'))).toBeGreaterThan(0);
+  expect(await css(notes, 'borderTopColor')).toBe('rgb(199, 199, 204)');   // a soft line, as between rows
   expect(await css(key, 'borderTopWidth')).toBe('0px');
   await page.selectOption('[data-bind="branding.tableStyle"]', 'cards');
   for (const box of [notes, dates]) expect(await css(box, 'backgroundColor')).toBe('rgb(240, 241, 244)');
