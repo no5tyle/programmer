@@ -219,7 +219,7 @@ function calPageHTML(weeks, ctx, n, of) {
   return `<section class="cal-page" data-page="${n}">
     <header class="cal-head">
       <div><div class="cal-title">${esc(calTitle())}</div><div class="cal-sub">${esc(`Term ${cal.term} ${cal.year}`)} · ${esc(range)}</div></div>
-      <span class="cal-pageno">${n} of ${of}</span>
+      ${of > 1 ? `<span class="cal-pageno">${n} of ${of}</span>` : ''}
     </header>
     <div class="cal-days"><span></span>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<span>${d}</span>`).join('')}</div>
     <div class="cal-weeks">${weeks.map((w) => calWeekHTML(w, ctx)).join('')}</div>
@@ -227,30 +227,57 @@ function calPageHTML(weeks, ctx, n, of) {
   </section>`;
 }
 
-/** The two halves (A4 pages, or the A3 sheet's top and bottom), split at the middle week. */
+/** One A3 sheet with every week under one heading, or two A4 pages split at the middle week. */
 function calPagesHTML() {
   const t = calTermDates();
   if (!t) return '';
   const weeks = calWeeks(t);
   const ctx = { items: calItems(), holidays: calHolidays(weeks), t, firstWeek: weeks[0] };
+  if (cal.paper === 'a3') return calPageHTML(weeks, ctx, 1, 1);
   const half = Math.ceil(weeks.length / 2);
   return calPageHTML(weeks.slice(0, half), ctx, 1, 2) + calPageHTML(weeks.slice(half), { ...ctx, firstWeek: weeks[half] }, 2, 2);
 }
 
 /**
- * Fits each half on its page: the text steps down until its weeks fit (9pt, down to 5pt), and the weeks share
- * the room left over.
+ * Fits the calendar on its paper in one size of text, every week the same height: the text steps down (9pt, down to
+ * 5pt) until the fullest week fits in a week's share of the page with the least room. A week too full for that even
+ * at 5pt (a dozen things on one day) is let be taller instead, the others sharing what's left evenly, rather than
+ * being cut off; the text then steps down until each page's weeks fit.
  */
 function fitCalendarPages(root) {
-  for (const page of $$('.cal-page', root)) {
-    const weeks = $('.cal-weeks', page);
-    let fs = 9;
-    page.style.setProperty('--cal-fs', `${fs}pt`);
-    while (weeks.scrollHeight > weeks.clientHeight + 1 && fs > 5) {
-      fs = Math.round((fs - 0.25) * 100) / 100;
-      page.style.setProperty('--cal-fs', `${fs}pt`);
-    }
-    page.classList.toggle('cal-overfull', weeks.scrollHeight > weeks.clientHeight + 1);
+  const pages = $$('.cal-page', root);
+  const weeks = pages.flatMap((p) => $$('.cal-week', p));
+  if (!weeks.length) return;
+  const weeksOf = (p) => $$('.cal-week', p);
+  const room = (p) => $('.cal-weeks', p).clientHeight;
+  const setFs = (fs) => pages.forEach((p) => p.style.setProperty('--cal-fs', `${fs}pt`));
+  const step = (fs) => Math.round((fs - 0.25) * 100) / 100;
+  weeks.forEach((w) => { w.style.height = ''; });
+
+  // Every week the same height
+  const share = () => Math.min(...pages.map((p) => room(p) / Math.max(1, weeksOf(p).length)));
+  const fullest = () => Math.max(...weeks.map((w) => w.offsetHeight));
+  let fs = 9;
+  setFs(fs);
+  while (fullest() > share() && fs > 5) setFs(fs = step(fs));
+  if (fullest() <= share()) {
+    const h = share();
+    weeks.forEach((w) => { w.style.height = `${h}px`; });
+    pages.forEach((p) => p.classList.remove('cal-overfull', 'cal-uneven'));
+    return;
+  }
+
+  // Too full for that: each week as tall as it needs, the room left shared evenly
+  const fits = () => pages.every((p) => weeksOf(p).reduce((sum, w) => sum + w.offsetHeight, 0) <= room(p));
+  setFs(fs = 9);
+  while (!fits() && fs > 5) setFs(fs = step(fs));
+  for (const p of pages) {
+    const ws = weeksOf(p);
+    const natural = ws.map((w) => w.offsetHeight);
+    const spare = Math.max(0, room(p) - natural.reduce((a, b) => a + b, 0)) / Math.max(1, ws.length);
+    ws.forEach((w, i) => { w.style.height = `${natural[i] + spare}px`; });
+    p.classList.add('cal-uneven');
+    p.classList.toggle('cal-overfull', !fits());
   }
 }
 
@@ -549,7 +576,7 @@ async function calPdf() {
     pdf.setProperties({ title: `${calTitle()} – Term ${cal.term} ${cal.year}`, creator: 'Scout Program Builder' });
     shots.forEach((c, n) => {
       if (!a3 && n) pdf.addPage();
-      pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, a3 ? n * 210 : 0, 297, 210);
+      pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 297, a3 ? 420 : 210);
     });
     return pdf.output('blob');
   } finally {
