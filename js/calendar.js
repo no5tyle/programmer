@@ -10,7 +10,8 @@
 'use strict';
 
 const CAL_PAPER_KEY = 'scoutProgramBuilder.calendarPaper';   // 'a4' (two pages) or 'a3' (one sheet)
-const CAL_LOOK_MS = 60_000;   // how often an open calendar looks for changes (an ETag: a 304 while there are none)
+const CAL_LOOK_MS = 60_000;
+const CAL_LAST_KEY = 'scoutProgramBuilder.calendarTerm';   // { gid: { year, term } }: each group's term last opened   // how often an open calendar looks for changes (an ETag: a 304 while there are none)
 
 const cal = {
   gid: null, year: 0, term: 0, data: null, stamp: null, timer: null, busy: false, failed: false,
@@ -31,14 +32,44 @@ function calendarEntryHTML(g) {
 
 /* ------------------------------------------------------------ opening and closing */
 
-/** Opens the group's calendar, at a term (by default the one that's on, or the next). */
+/** The group's program open now (one in its library), or null. */
+function calOpenProgram(gid) {
+  const item = typeof libItem === 'function' ? libItem(library.current) : null;
+  if (!item || item.owner !== `group:${gid}`) return null;
+  const year = +(item.year ?? state?.term?.year), term = +(item.term ?? state?.term?.term);
+  return year && term >= 1 && term <= 4 ? { year, term } : null;
+}
+
+/** Called as a program's shown: remembers the term of a group's program, for its calendar to open at. */
+function noteCalendarTerm() {
+  const item = typeof libItem === 'function' ? libItem(library.current) : null;
+  const gid = item?.owner?.startsWith('group:') ? item.owner.slice('group:'.length) : null;
+  const t = gid && calOpenProgram(gid);
+  if (!t) return;
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem(CAL_LAST_KEY) || '{}') || {}; } catch { /* none yet */ }
+  if (all[gid]?.year === t.year && all[gid]?.term === t.term) return;
+  all[gid] = t;
+  try { localStorage.setItem(CAL_LAST_KEY, JSON.stringify(all)); } catch { /* this visit only */ }
+}
+
+/** The term a group's calendar opens at: that of the group's program opened most recently, else the one that's on. */
+function calStartTerm(gid) {
+  const open = calOpenProgram(gid);
+  if (open) return open;
+  try {
+    const last = JSON.parse(localStorage.getItem(CAL_LAST_KEY) || '{}')?.[gid];
+    if (last && +last.year && +last.term >= 1 && +last.term <= 4) return { year: +last.year, term: +last.term };
+  } catch { /* none */ }
+  const { shown } = termTabs(regionOf(gid));
+  return shown[0] || { year: new Date().getFullYear(), term: 1 };
+}
+
+/** Opens the group's calendar, at a term (by default that of the group's program opened most recently). */
 async function openCalendar(gid, year, term) {
   const g = myGroups().find((x) => x.id === gid);
   if (!g) return;
-  if (!year) {
-    const { shown } = termTabs(regionOf(gid));
-    ({ year, term } = shown[0] || { year: new Date().getFullYear(), term: 1 });
-  }
+  if (!year) ({ year, term } = calStartTerm(gid));
   closePopover();
   if (typeof setFullScreen === 'function' && typeof fullScreen !== 'undefined' && fullScreen) setFullScreen(false);
   Object.assign(cal, { gid, year, term, data: null, stamp: null, failed: false });
