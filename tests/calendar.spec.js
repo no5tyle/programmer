@@ -367,3 +367,31 @@ test('on two A4 pages, every week is the same height on both, even with one week
   expect(new Set(sizes).size).toBe(1);
   await expect(page.locator('.cal-page.cal-overfull, .cal-page.cal-uneven')).toHaveCount(0);
 });
+
+test("optionally, each unit's leaders and their contacts at the printout's foot, as their programs list them", async ({ page }) => {
+  const server = await open(page);
+  // The troop's program keeps its leaders off its own printout: none here either
+  server.programs.get('libking1').data.branding = { ...server.programs.get('libking1').data.branding, showLeaders: false };
+  await openTerm1(page);
+  await expect(page.locator('.cal-leaders')).toHaveCount(0);   // off until it's asked for
+  await page.click('#calSettings');
+  await page.check('#csLeaders');
+  await page.click('.modal button:has-text("Save")');
+  expect(server.calendars.get('g1/2027-1').showLeaders).toBe(true);
+  const leaders = page.locator('.cal-page').last().locator('.cal-leaders-unit');
+  await expect(leaders).toHaveCount(1);
+  await expect(leaders).toContainText('Banksia Cubs');
+  await expect(leaders).toContainText('Wombat 0491 570 156');
+  await expect(leaders).toContainText('Bilby 0491 570 159');
+  await expect(page.locator('.cal-page').last()).not.toContainText('Kingfisher Scouts Wombat');
+  // Still one page each, the weeks fitting round it; and in the copy that's printed, on A3 too
+  await expect(page.locator('.cal-page.cal-overfull')).toHaveCount(0);
+  await page.click('[data-cal-paper="a3"]');
+  await expect(page.locator('.cal-page .cal-leaders-unit')).toHaveCount(1);
+  expect(await page.evaluate(() => { calPrintCopy(); const n = document.querySelectorAll('#calPrint .cal-leaders-unit').length; document.querySelector('#calPrint').remove(); return n; })).toBe(1);
+  // Turned off again
+  await page.click('#calSettings');
+  await page.uncheck('#csLeaders');
+  await page.click('.modal button:has-text("Save")');
+  await expect(page.locator('.cal-leaders')).toHaveCount(0);
+});

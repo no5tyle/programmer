@@ -318,7 +318,7 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
         if (!g.plan) return error(route, 402, 'premium_required');
         const current = server.calendars.get(key) || null;
         if ((current?.updatedAt ?? null) !== (body.base ?? null)) return error(route, 409, 'calendar_changed', { calendar: current });
-        const next = { title: body.title || '', events: body.events.map((e) => ({ id: e.id || Math.random().toString(36).slice(2, 10), end: '', time: '', where: '', units: 'all', ...e })),
+        const next = { title: body.title || '', showLeaders: body.showLeaders === true, events: body.events.map((e) => ({ id: e.id || Math.random().toString(36).slice(2, 10), end: '', time: '', where: '', units: 'all', ...e })),
           hidden: body.hidden || [], notes: body.notes || '', termEnd: body.termEnd || null, updatedAt: new Date(Date.now() + server.calendars.size).toISOString(), updatedBy: { id: SESSION.uid, name: 'Akela' } };
         server.calendars.set(key, next);
         return json(route, 200, { calendar: next });
@@ -329,6 +329,7 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
           unit: p.unit, id: p.id, name: p.name, version: p.version, opens: (l.myUnits ?? 'all') === 'all' || l.myUnits.includes(p.unit),
           entries: (p.data.rows || []).filter((r) => r.date && !r.emptyWeek).map((r) => ({ id: r.id, date: r.date, end: r.endDate > r.date ? r.endDate : '', time: r.time || '', activity: r.activity || '', where: r.where || '', noMeeting: !!r.noMeeting })),
           dates: (p.data.extras?.dates || []).filter((d) => d.date && d.what).map((d) => ({ id: `date:${d.id}`, date: d.date, end: d.endDate > d.date ? d.endDate : '', time: '', activity: d.what, where: '', noMeeting: false })),
+          leaders: p.data.branding?.showLeaders === false ? [] : (p.data.branding?.leaders || []).filter((l) => l.name && l.name !== 'Leader name').map((l) => ({ name: l.name, contact: l.phone === '0400 000 000' ? '' : l.phone || '' })),
         }));
       const stored = server.calendars.get(key) || null;
       const stamp = `s${JSON.stringify([stored?.updatedAt, programs.map((p) => p.version)]).length}-${stored?.updatedAt || ''}-${programs.map((p) => p.version).join('.')}`.replace(/[^A-Za-z0-9.-]/g, '');
