@@ -334,3 +334,38 @@ test.describe('several groups', () => {
     await expect(page.locator('.dir-group:has(.dir-library) .dir-head')).toContainText("2nd Example's library");
   });
 });
+
+test("while the group's programs are on their way, the list says so, and starts no term", async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-18T10:00:00+10:30'));
+  const server = await mockAccount(page, { signedIn: true, groups: [GROUP], programs: [inUnit('lib22222', 'banksia', 'Banksia T1')] });
+  server.libraries.set('g1', { units: UNITS, styling: STYLING, region: 'SA' });
+  const go = server.hold('GET /programs?owner=group');
+  errors = await openAccountApp(page, SIGN_IN_LINK);
+  const lib = page.locator('.dir-group:has(.dir-library)');
+  await expect(lib.locator('.dir-lib-loading')).toHaveText("Loading the group's programs…");
+  await expect(unit(page, 'banksia').locator('.term-tab:not(.more)').first()).toBeDisabled();
+  await expect(page.locator('#dirList')).not.toContainText('No programs yet');
+  await expect(page.locator('#emptyState')).not.toContainText('No program yet');
+  go();
+  await expect(lib.locator('.dir-lib-loading')).toHaveCount(0);
+  await expect(unit(page, 'banksia').locator('.term-tab.has')).toHaveText(['T1 27']);
+  await expect(unit(page, 'mob').locator('.term-tab:not(.more)').first()).toBeEnabled();
+});
+
+test('opened again, the group it knew is there at once, its libraries and programs asked for alongside /me', async ({ page }) => {
+  const server = await open(page);
+  const go = server.hold('GET /me');
+  server.calls.length = 0;
+  await page.reload();
+  // From last time: the group, its units and its programs, saying they're being checked
+  const lib = page.locator('.dir-group:has(.dir-library)');
+  await expect(lib.locator('.dir-unit-head')).toHaveText(['Mob', 'Banksia Cubs', 'Wattle Cubs']);
+  await expect(lib.locator('.dir-lib-loading')).toBeVisible();
+  // Asked for before /me has answered
+  await expect.poll(() => server.calls.filter((c) => /^GET \/(groups\/g1\/library|programs\?owner=)/.test(c)).length).toBe(3);
+  go();
+  await expect(lib.locator('.dir-lib-loading')).toHaveCount(0);
+  await expect(unit(page, 'banksia').locator('.term-tab.has')).toHaveText(['T1 27']);
+  // Each asked for once
+  expect(server.calls.filter((c) => c === 'GET /programs?owner=group%3Ag1')).toHaveLength(1);
+});

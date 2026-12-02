@@ -56,6 +56,15 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
     },
     // Groups the person is in ({ id, name, role, plan }), and each one's library: { units, styling }, set on the group site
     groups, libraries: new Map(), calendars: new Map(),
+    // Answers held back (a slow API): calls starting with a held prefix wait until it's let go
+    holds: [],
+    /** Holds back the answers to calls starting `prefix` ('GET /me', say); answers the function that lets them go. */
+    hold(prefix) {
+      let go;
+      const held = { prefix, until: new Promise((r) => { go = r; }) };
+      server.holds.push(held);
+      return () => { server.holds = server.holds.filter((h) => h !== held); go(); };
+    },
     renewals: [],   // what each renewal of a link asked for
     // Working on a program together: who's here in each, and who saved each version
     here: new Map(), savedBy: new Map(),
@@ -151,6 +160,7 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
     const path = url.pathname.replace('/api/v1', '');
     const method = req.method();
     server.calls.push(`${method} ${path}${url.search}`);
+    for (const h of server.holds) if (`${method} ${path}${url.search}`.startsWith(h.prefix)) await h.until;
     if (server.rejectTokens || !/^Bearer token-/.test(req.headers().authorization || '')) return error(route, 401, 'not_signed_in');
     const body = req.postData() ? JSON.parse(req.postData()) : null;
     // The group a call says it's for (X-Qstored-Group), checked as the API does: theirs, and what's asked for is its
