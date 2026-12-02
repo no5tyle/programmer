@@ -412,3 +412,50 @@ test('with a logo the group sets, no Edit button on the logo', async ({ page }) 
   await page.hover('#sheet .doc-logo');
   await expect(page.locator('#editChip')).toBeHidden();
 });
+
+test.describe('the Unit Council', () => {
+  const council = (page) => open(page, { groups: [{ ...GROUP, role: 'council', gearRole: 'viewer', plan: true }] }, (server) => {
+    server.libraries.set('g1', { units: UNITS, styling: STYLING, region: 'SA', myUnits: ['banksia'] });
+    for (const id of ['lib33333']) server.programs.delete(id);
+  });
+
+  test("plans the weeks, dates and notes; the leaders' parts are left out", async ({ page }) => {
+    await council(page);
+    // Starting a term is a leader's: only the unit's programs there are open
+    await expect(unit(page, 'banksia').locator('.term-tab:not(.has):not(.more)').first()).toBeDisabled();
+    await unit(page, 'banksia').locator('.term-tab.has').click();
+    await expect.poll(() => page.evaluate(() => library.current)).toBe('lib22222');
+    await expect(page.locator('body')).toHaveClass(/\bcouncil\b/);
+    for (const id of ['#btnPublish', '#btnHistory', '#btnNotes', '#btnDirMove', '#moreSettings']) await expect(page.locator(id)).toBeHidden();
+    await expect(page.locator('#btnReady')).toBeVisible();
+    // Settings: the dates and notes only
+    await expect(page.locator('#sidebar > details.card:visible summary')).toHaveText(['Dates & notes']);
+    await expect(page.locator('#councilNote')).toBeVisible();
+    // Not deleted from the list; no live link in Export
+    await expect(page.locator('.dir-row:has([data-open="lib22222"]) [data-delprog]')).toHaveCount(0);
+    await page.click('#btnExport');
+    await expect(page.locator('[data-export="live"]')).toBeHidden();
+    await page.keyboard.press('Escape');
+    // A row's menu: no notes, and Where is typed, not one of the group's spaces
+    await page.locator('.sheet tbody tr[data-id] td.c-activity').first().click({ button: 'right' });
+    await expect(page.locator('[data-act="notes"]')).toHaveCount(0);
+    expect(await page.evaluate(() => spacesFor())).toEqual([]);
+  });
+
+  test('tells the leaders when it is ready, with a note', async ({ page }) => {
+    const server = await council(page);
+    await page.evaluate(() => openProgram('lib22222'));
+    await expect(page.locator('#btnReady')).toBeVisible();
+    await page.click('#btnReady');
+    await page.fill('#readyNote', 'Week 3 needs a leader');
+    await page.click('.modal button:has-text("Tell the leaders")');
+    await expect(page.locator('.toast:not(.out)').last()).toContainText('leaders have been told');
+    expect(server.ready).toEqual([{ id: 'lib22222', note: 'Week 3 needs a leader' }]);
+  });
+
+  test("their own program is theirs: everything's there", async ({ page }) => {
+    await council(page);
+    await expect(page.locator('body')).not.toHaveClass(/\bcouncil\b/);
+    await expect(page.locator('#btnReady')).toBeHidden();
+  });
+});

@@ -254,6 +254,12 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
       Object.assign(p, { data: v.data, version: p.version + 1, updatedAt: new Date().toISOString() });
       return json(route, 200, p, { ETag: `"${p.version}"` });
     }
+    // Ready for a leader: a Unit Council member tells the unit's leaders
+    const ready = /^\/programs\/([^/]+)\/ready$/.exec(path);
+    if (ready && method === 'POST') {
+      server.ready = [...(server.ready || []), { id: ready[1], note: body?.note ?? '' }];
+      return json(route, 200, { at: new Date().toISOString(), leaders: 1, emailed: true });
+    }
     const pub = /^\/programs\/([^/]+)\/publish$/.exec(path);
     if (pub) {
       const p = server.programs.get(pub[1]);

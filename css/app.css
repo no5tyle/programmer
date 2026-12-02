@@ -1082,3 +1082,13 @@ body.full-screen .notes-pane { bottom: 76px; z-index: 7; box-shadow: 0 8px 40px 
 @keyframes edit-flash { 0%, 35% { box-shadow: 0 0 0 3px var(--primary); background: var(--tint-fill); } 100% { box-shadow: 0 0 0 3px transparent; } }
 .sheet.capture .edit-hover { outline: none; }
 @media print { .edit-chip { display: none !important; } .sheet .edit-hover { outline: none; } }
+
+/* A Unit Council member's program (js/account.js: refreshCouncil): they plan its weeks, dates and notes; the
+   leaders' parts (publishing, the family link, history, a row's notes, the other settings) are left out */
+.council-note { display: none; margin: 4px 16px 12px; }
+body.council .council-note { display: block; }
+body.council #btnPublish, body.council #btnHistory, body.council #btnNotes, body.council #btnFsNotes, body.council #btnDirMove,
+body.council #sidebar > details.card:not(.council-ok), body.council #moreSettings,
+body.council [data-export="live"], body.council [data-kind="live"] { display: none !important; }
+body.council #sidebar > details.council-ok { order: -1; }
+body.council .m-notes { display: none !important; }
