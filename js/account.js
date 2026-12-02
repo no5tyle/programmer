@@ -44,8 +44,15 @@ let syncTimer = null;
 let lastSync = 0;
 let settingUp = false;   // just signed in: nothing is sent until the leader has said what to add
 let loadingPrograms = false;   // the account's programs on their way (arriving, or another group): the list says so, not "none"
+/**
+ * The program lists not yet read from the account since the page opened ('me', 'group:{gid}'): until they are, the
+ * list says they're on their way (a group's term tabs too), rather than showing none.
+ */
+const listsPending = new Set();
 /** Whether the programs list is still waiting for the account's programs. */
-const dirLoading = () => loadingPrograms;
+const dirLoading = () => loadingPrograms || listsPending.size > 0;
+/** Whether a group's library (its units and programs) is still on its way. */
+const libraryPending = (gid) => listsPending.has(gid === 'me' ? 'me' : `group:${gid}`);
 
 const accountsOn = () => !!(ACCOUNT.apiBase && ACCOUNT.firebaseApiKey);
 const signedIn = () => !!session;
@@ -616,14 +623,30 @@ function setOwner(item, owner) {
  * Brings the list of programs in step with the account: the person's own, and the library of the group in view.
  * Programs waiting to upload are left alone, and those of their other groups are kept for when they switch back.
  */
-async function refreshPrograms() {
-  const owners = ['me', ...myGroups().map((g) => `group:${g.id}`)];
-  const lists = await Promise.all(owners.map((o) => api('GET', `/programs?owner=${encodeURIComponent(o)}`)));
-  if (!lists[0].ok) return;
+/** Whose programs the list shows: the person's own, and the library of the group in view. */
+const programOwners = () => ['me', ...myGroups().map((g) => `group:${g.id}`)];
+
+/** Asks for those lists, all at once: { owners, lists } (a list that failed, null). */
+function fetchProgramLists(owners = programOwners()) {
+  return Promise.all(owners.map((o) => api('GET', `/programs?owner=${encodeURIComponent(o)}`).catch(() => null))).then((lists) => ({ owners, lists }));
+}
+
+/**
+ * The account's programs into the list. `early`: lists asked for already (as the page opens, with the groups this
+ * device knew), used if they're for the same groups.
+ */
+async function refreshPrograms(early) {
+  const owners = programOwners();
+  let fetched = early ? await early.catch(() => null) : null;
+  if (!fetched || fetched.owners.join() !== owners.join() || fetched.lists.some((r) => !r)) fetched = await fetchProgramLists(owners);
+  const { lists } = fetched;
+  if (lists.some((r) => !r) && !lists[0]) throw Object.assign(new Error('offline'), { offline: true });
+  if (!lists[0]?.ok) return;
+  owners.forEach((o, i) => { if (lists[i]?.ok || lists[i]?.status === 404) listsPending.delete(o); });
   // A group they've left (or that's gone) lists nothing, so its programs leave this device too
-  const listed = new Set(owners.filter((o, i) => lists[i].ok || lists[i].status === 404));
+  const listed = new Set(owners.filter((o, i) => lists[i]?.ok || lists[i]?.status === 404));
   const gone = new Set(library.deleted || []);
-  const remote = new Map(lists.flatMap((r) => (r.ok ? r.json.programs : [])).filter((p) => !gone.has(p.id)).map((p) => [p.id, p]));
+  const remote = new Map(lists.flatMap((r) => (r?.ok ? r.json.programs : [])).filter((p) => !gone.has(p.id)).map((p) => [p.id, p]));
   library.items = library.items.filter((x) => {
     if (x.version == null || x.dirty || x.hold || remote.has(x.id)) return true;
     const left = x.owner && !allGroups().some((g) => x.owner === `group:${g.id}`);   // a group they've left, or that's gone
@@ -711,17 +734,33 @@ async function catchUp() {
   if (!signedIn()) return;
   // Nothing on this device yet: the list shows it's loading until the account's programs are here
   const waiting = !library.items.length;
-  if (waiting) { loadingPrograms = true; renderDirectory(); }
+  if (waiting) loadingPrograms = true;
+  // The groups this device knew last time: shown at once (each saying its programs are on their way), and their
+  // libraries and programs asked for alongside /me, rather than after it
+  let early = null;
+  if (me?.user) {
+    if (groupInView === null) pickGroup();
+    if (!catchUp.done) programOwners().forEach((o) => listsPending.add(o));
+    early = { libraries: fetchLibraries(), lists: fetchProgramLists() };
+    early.libraries.catch(() => null); early.lists.catch(() => null);
+  }
+  renderDirectory();
   try {
     await loadMe();
-    await loadLibraries();
-    await refreshPrograms();
+    if (!catchUp.done) programOwners().forEach((o) => listsPending.add(o));   // a group new since last time
+    renderDirectory();
+    await Promise.all([loadLibraries(early?.libraries), refreshPrograms(early?.lists)]);
+    renderDirectory();
     await checkCurrent();
     offline = false;
   } catch (err) {
     if (err.offline) offline = true;
   } finally {
-    if (waiting) { loadingPrograms = false; renderDirectory(); }
+    catchUp.done = true;
+    listsPending.clear();   // read, or couldn't be (offline): either way, no longer "on their way"
+    loadingPrograms = false;
+    renderDirectory();
+    if (!library.current) renderAll();
   }
   refreshSaveState();
   if (pendingWork()) syncSoon(0);
@@ -1226,10 +1265,11 @@ async function changeGroup(gid) {
   showGroupInView();
   if (!inView(libItem(library.current))) { save(); library.current = null; }
   loadingPrograms = true;
+  if (groupInView) listsPending.add(`group:${groupInView}`);
   renderDirectory();
-  await loadLibraries().catch(() => null);
-  await refreshPrograms().catch(() => null);
+  await Promise.all([loadLibraries().catch(() => null), refreshPrograms().catch(() => null)]);
   loadingPrograms = false;
+  listsPending.clear();
   if (!library.current) await ensureCurrent();
   renderAll();
 }
@@ -1276,10 +1316,18 @@ function unitsOf(gid) {
   return [...(units || [])].sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section) || a.name.localeCompare(b.name));
 }
 
-async function loadLibraries() {
-  await loadOwnUnits();
+/** Asks for each group in view's library (and the person's own units), all at once: { gids, got }. */
+function fetchLibraries(groups = myGroups()) {
+  return Promise.all([loadOwnUnits(), Promise.all(groups.map((g) => api('GET', `/groups/${g.id}/library`).catch(() => null)))])
+    .then(([, got]) => ({ gids: groups.map((g) => g.id), got }));
+}
+
+/** The libraries into the list. `early`: asked for already, used if for the same groups. */
+async function loadLibraries(early) {
   const groups = myGroups();
-  const got = await Promise.all(groups.map((g) => api('GET', `/groups/${g.id}/library`).catch(() => null)));
+  let fetched = early ? await early.catch(() => null) : null;
+  if (!fetched || fetched.gids.join() !== groups.map((g) => g.id).join()) fetched = await fetchLibraries(groups);
+  const { got } = fetched;
   groups.forEach((g, i) => { if (got[i]?.ok) libraries.set(g.id, got[i].json); });
   for (const gid of [...libraries.keys()]) if (!groups.some((g) => g.id === gid)) libraries.delete(gid);
   try { localStorage.setItem(LIBRARIES_KEY, JSON.stringify(Object.fromEntries(libraries))); } catch { /* not needed to carry on */ }
@@ -1527,8 +1575,11 @@ function libraryTermsHTML(g, items, itemHTML) {
     const open = p && p.id === library.current;
     return p
       ? `<button type="button" class="term-tab has" data-open="${esc(p.id)}"${open ? ' aria-current="true"' : ''} title="${esc(`${u.name}, Term ${t.term} ${t.year}`)}">${label(t)}</button>`
-      : `<button type="button" class="term-tab" data-term="${esc(`${owner}|${u.id}|${t.year}|${t.term}`)}"${g.plan ? '' : ' disabled'} title="${esc(`Start ${u.name}'s Term ${t.term} ${t.year} program`)}">${label(t)}</button>`;
+      : `<button type="button" class="term-tab" data-term="${esc(`${owner}|${u.id}|${t.year}|${t.term}`)}"${g.plan && !pending ? '' : ' disabled'} title="${esc(pending ? 'Loading the programs…' : `Start ${u.name}'s Term ${t.term} ${t.year} program`)}">${label(t)}</button>`;
   };
+  // Still on its way: said so, and no term started until it's known whether it has a program already
+  const pending = libraryPending(g.id);
+  const loadingLine = pending ? `<p class="dir-loading dir-lib-loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading ${g.id === 'me' ? 'your units\'' : 'the group\'s'} programs…</p>` : '';
   const unitHTML = units.map((u) => `
     <div class="dir-unit" data-unit="${esc(u.id)}">
       <div class="dir-unit-head"><span class="dir-dot" style="background:${esc(SECTIONS[u.section]?.color || '#999')}"></span>${esc(u.name)}</div>
@@ -1540,8 +1591,8 @@ function libraryTermsHTML(g, items, itemHTML) {
   const others = items.filter((x) => !inTabs(x));
   // The group's calendar: every unit's term on one page (js/calendar.js)
   const calendar = typeof calendarEntryHTML === 'function' ? calendarEntryHTML(g) : '';
-  return calendar + unitHTML + (others.length ? `<div class="dir-unit"><div class="dir-unit-head">${units.length ? 'Other programs' : ''}</div>${others.map(itemHTML).join('')}</div>` : '')
-    + (units.length ? '' : `<p class="dir-empty">${esc(g.name)}'s units are set on the group site.</p>`);
+  return calendar + loadingLine + unitHTML + (others.length ? `<div class="dir-unit"><div class="dir-unit-head">${units.length ? 'Other programs' : ''}</div>${others.map(itemHTML).join('')}</div>` : '')
+    + (units.length || pending ? '' : `<p class="dir-empty">${esc(g.name)}'s units are set on the group site.</p>`);
 }
 
 /** More, for a unit: its earlier terms' programs (kept as they were) and the terms after the four shown. */

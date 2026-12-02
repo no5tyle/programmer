@@ -427,7 +427,7 @@ function openProgramsMenu(anchor) {
   save();
   const account = signedIn();
   // A group library's programs are under its units' term tabs, after the person's own
-  const libGroups = account && typeof myGroups === 'function' ? myGroups().filter((g) => myUnitsOf(g.id).length || library.items.some((x) => x.owner === `group:${g.id}`)) : [];
+  const libGroups = account && typeof myGroups === 'function' ? myGroups().filter((g) => myUnitsOf(g.id).length || library.items.some((x) => x.owner === `group:${g.id}`) || libraryPending(g.id)) : [];
   const shownHere = (x) => (typeof inView === 'function' ? inView(x) : true);   // their own, or the group in view's
   const items = [...library.items].filter((x) => shownHere(x) && (!x.owner || !libGroups.some((g) => x.owner === `group:${g.id}`))).sort((a, b) => b.updated - a.updated);
   const where = !accountsOn() ? 'saved in this browser' : account ? 'in your account' : 'on this device';
@@ -526,7 +526,7 @@ function renderDirectory() {
     for (const k of keys) groups.get(k).name = `${groups.get(k).name} · read only`;
   }
   // Each group's library: its units (those the person looks after), each with a tab for each of its coming terms
-  const libGroups = account && typeof myGroups === 'function' ? myGroups().filter((g) => inLibraries.has(`group:${g.id}`) || myUnitsOf(g.id).length) : [];
+  const libGroups = account && typeof myGroups === 'function' ? myGroups().filter((g) => inLibraries.has(`group:${g.id}`) || myUnitsOf(g.id).length || libraryPending(g.id)) : [];
   for (const g of libGroups.sort((a, b) => a.name.localeCompare(b.name))) {
     const owner = `group:${g.id}`;
     groups.set(owner, { name: libraryName(owner), library: true, group: g, items: inLibraries.get(owner) || [] });
@@ -584,6 +584,10 @@ function renderDirectory() {
 /** What's shown when no program is open: by the person's plan, how to start one. */
 function emptyStateHTML() {
   const account = typeof signedIn === 'function' && accountsOn() && signedIn();
+  // Signed in, with the account's programs still on their way: said so, not "no program yet"
+  if (account && typeof dirLoading === 'function' && dirLoading()) {
+    return '<p class="dir-loading empty-loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading your programs…</p>';
+  }
   const mode = account && typeof ownMode === 'function' ? ownMode() : 'one';
   const group = account && typeof myGroups === 'function' ? myGroups().find((g) => g.plan && myUnitsOf(g.id).length) : null;
   const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';

@@ -141,6 +141,8 @@ body.has-groups .appbar .qf-brand { display: none; }
 .dir-empty, .dir-signin { margin: 10px 8px; font-size: 13px; color: var(--muted); }
 /* The account's programs on their way: a spinner, not "No programs yet" */
 .dir-loading { display: flex; align-items: center; gap: 10px; margin: 14px 8px; font-size: 13px; color: var(--muted); }
+.empty-state .empty-loading { justify-content: center; margin: 0; font-size: 15px; }
+.dir-lib-loading { margin: 6px 8px 10px; }
 .spinner {
   flex: none; width: 18px; height: 18px; border-radius: 50%;
   border: 2.5px solid var(--tint-fill-strong); border-top-color: var(--primary); animation: spin .8s linear infinite;
