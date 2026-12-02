@@ -273,6 +273,8 @@ function editorHTML(r) {
   const cols = state.columns.filter((c) => c.visible && !['week', 'date'].includes(c.key)).map((c) => c.key);
   // With the Time column hidden, the time is shown with the date: still set here
   if (!cols.includes('time') && !r.noMeeting) cols.unshift('time');
+  // With the Where column hidden, still set here: for families' calendars, the group calendar and the group's spaces
+  if (!cols.includes('where') && !r.noMeeting) cols.push('where');
   const datalists = { forms: ['-', 'C2G', 'MyScout', 'Event form'] };
 
   // "Aa" beside a picked field's name brings up its style toolbar (bold, italic, colour)
@@ -299,7 +301,7 @@ function editorHTML(r) {
       const opts = [...spaces.map((x) => ({ value: `space:${x.id}`, html: `<span class="dot place"></span>${esc(x.name)}` })), ...places.map((n) => ({ value: n, html: esc(n) }))];
       const isOther = v && !r.space && !places.includes(v);
       return `<div class="m-field" data-style-field="where" data-row="${esc(r.id)}">${aa('where', esc(label(k)))}${chips('where', [...opts, { value: '', html: 'None' }], cur)}
-        <p class="hint" data-where-hint>${whereHintHTML(r)}</p>
+        <p class="hint" data-where-hint>${whereHintHTML(r)}</p>${whereShown() ? '' : '<p class="hint">Not printed: the Where column is hidden.</p>'}
         <input type="text" data-f="where" class="m-other" placeholder="Somewhere else, e.g. The oval" value="${isOther ? esc(v) : ''}"></div>`;
     }
     if (k === 'challenge') {

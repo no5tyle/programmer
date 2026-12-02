@@ -2268,10 +2268,17 @@ function nightStatus(r) {
   return { status: b.status, label, title: why + clash, warn: !!b.clash || b.status === 'rejected' || b.status === 'requested' };
 }
 
+/** A row's Where: the group space's name, or the place typed. */
+function whereName(r) {
+  const spaces = typeof spacesFor === 'function' ? spacesFor() : [];
+  return (r.space && spaces.find((x) => x.id === r.space)?.name) || r.where || '';
+}
+/** Whether the program shows Where (its column's visible). */
+const whereShown = () => !!state.columns.find((c) => c.key === 'where')?.visible;
+
 /** The Where cell: the space's (or place's) name. */
 function whereCellHTML(r) {
-  const spaces = typeof spacesFor === 'function' ? spacesFor() : [];
-  const name = (r.space && spaces.find((x) => x.id === r.space)?.name) || r.where;
+  const name = whereName(r);
   if (!name) return '<span class="ph">Where</span>';
   return `<span class="pick">${esc(name)}</span>`;
 }
@@ -2301,6 +2308,7 @@ function openWherePopover(td, row) {
       <button class="choice ${curSpace || cur ? '' : 'on'}" data-v=""><span class="dot none"></span><span>None</span></button>
     </div>
     ${spaces.length ? `<p class="hint">${st ? esc(st.title) : "A night at one of the group's spaces is pencilled in on its Facilities calendar as the program's saved, and booked when it's published."}</p>` : ''}
+    ${whereShown() ? '' : `<p class="hint where-hidden">The Where column is hidden, so it isn't printed. It's still in the calendar for families${item?.owner ? " and on the group calendar" : ''}.</p>`}
     <label class="field"><span>Somewhere else</span>
       <span class="inline-add"><input type="text" id="pPick" placeholder="e.g. The oval, Belair National Park" value="${esc(cur && !places.includes(cur) ? cur : '')}"><button class="btn btn-primary btn-sm" id="pPickSet">Set</button></span>
     </label>`, { type: 'where', id: row.id });
@@ -2367,6 +2375,7 @@ function openRowMenu(anchor, rowId) {
   openPopover(anchor, `
     <div class="menu">
       <button data-act="notes">${icon('<path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 17h5"/>')}Notes${hasNotes(r) ? ' <small>has notes</small>' : ''}</button>
+      ${r.noMeeting ? '' : `<button data-act="where">${icon('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}${whereName(r) ? `Where: ${esc(whereName(r))}` : 'Where'}${whereShown() ? '' : ' <small>not printed</small>'}</button>`}
       <div class="menu-sep"></div>
       <button data-act="below">${icon('<path d="M12 5v14M5 12h14"/>')}Add activity below <small>same date</small></button>
       <button data-act="above">${icon('<path d="M12 5v14M5 12h14"/>')}Add activity above</button>
@@ -2388,6 +2397,8 @@ function openRowMenu(anchor, rowId) {
     const btn = e.target.closest('[data-act],[data-cat]');
     if (!btn || btn.disabled) return;
     if (btn.dataset.act === 'notes') { pop.onclick = null; closePopover(); hideHandle(); openNotes(rowId); return; }
+    // Where, whether or not the program shows it: for the group calendar, the family page and the Facilities calendar
+    if (btn.dataset.act === 'where') { pop.onclick = null; closePopover(); openWherePopover(anchor, r); return; }
     pushHistory();
     const i = state.rows.findIndex((x) => x.id === rowId);
     const row = state.rows[i];
