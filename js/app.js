@@ -654,6 +654,65 @@ function setSettingsOpen(open, remember = true) {
 }
 const settingsOpen = () => !$('#sidebar').hidden;
 
+/**
+ * Opens Settings at a field (a selector inside it): its card unfolded, scrolled to, the cursor in it, and the field
+ * lit for a moment. For an Edit button on the page.
+ */
+function editInSettings(selector) {
+  if (typeof fullScreen !== 'undefined' && fullScreen) setFullScreen(false);
+  setSettingsOpen(true);
+  const field = $(`#sidebar ${selector}`);
+  if (!field) return;
+  for (let d = field.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
+  const box = field.closest('.field, .list-row, .check') || field;
+  box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  field.focus({ preventScroll: true });
+  if (field.select && field.matches('input[type="text"], textarea')) field.select();
+  box.classList.remove('edit-flash'); void box.offsetWidth; box.classList.add('edit-flash');
+  setTimeout(() => box.classList.remove('edit-flash'), 1600);
+}
+
+/** The Edit button over a part of the page that's set in Settings, while the pointer's on it. */
+function initEditChips() {
+  const sheet = $('#sheet');
+  const chip = document.createElement('button');
+  chip.type = 'button';
+  chip.id = 'editChip';
+  chip.className = 'edit-chip';
+  chip.hidden = true;
+  chip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/></svg><span>Edit</span>';
+  document.body.appendChild(chip);
+  let target = null, hideTimer = null;
+  const hide = () => { chip.hidden = true; target?.classList.remove('edit-hover'); target = null; };
+  const place = (el) => {
+    clearTimeout(hideTimer);
+    if (target !== el) { target?.classList.remove('edit-hover'); target = el; el.classList.add('edit-hover'); }
+    const r = el.getBoundingClientRect();
+    chip.hidden = false;
+    chip.setAttribute('aria-label', `Edit ${el.dataset.editWhat} in Settings`);
+    chip.title = `Edit ${el.dataset.editWhat} in Settings`;
+    chip.style.left = `${Math.max(4, Math.min(window.innerWidth - chip.offsetWidth - 4, r.right - chip.offsetWidth))}px`;
+    chip.style.top = `${Math.max(4, r.top - chip.offsetHeight - 4)}px`;
+  };
+  sheet.addEventListener('mouseover', (e) => {
+    // Not on a phone, a program kept as it was, or in full screen (for looking at the program, not changing it)
+    if (document.body.classList.contains('mobile') || document.body.classList.contains('read-only') || (typeof fullScreen !== 'undefined' && fullScreen)) return;
+    const el = e.target.closest('[data-edit]');
+    if (!el || !sheet.contains(el)) return;
+    // Nothing to edit where the group's styling sets it (locked in Settings: changed on the group site)
+    const field = $(`#sidebar ${el.dataset.edit}`);
+    if (!field || field.disabled || field.closest('.locked')) { if (target) hide(); return; }
+    place(el);
+  });
+  const later = () => { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 250); };
+  sheet.addEventListener('mouseout', (e) => { if (!e.relatedTarget?.closest?.('[data-edit], #editChip')) later(); });
+  chip.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+  chip.addEventListener('mouseleave', later);
+  chip.addEventListener('click', () => { const sel = target?.dataset.edit; hide(); if (sel) editInSettings(sel); });
+  window.addEventListener('scroll', hide, true);
+  window.addEventListener('resize', hide);
+}
+
 /* ---------------------------------------------------------------- notes for a row */
 
 /*
@@ -1369,6 +1428,9 @@ function rangeText(a, b) {
 }
 
 /** Under the table: "Dates for your calendar" on the left and a box of notes on the right. */
+/** Marks a part of the page that's set in Settings: the field there (a selector in #sidebar), and what it's called. */
+const editAt = (field, what) => ` data-edit="${esc(field)}" data-edit-what="${esc(what)}"`;
+
 /** A footer longer than this goes under the dates and notes, across the page, rather than beside them. */
 const FOOTER_BESIDE_MAX = 120;
 
@@ -1383,12 +1445,12 @@ function extrasHTML(footer = '', footerUnder = false) {
   const notes = x.notes.filter((n) => (n.heading || '').trim() || (n.text || '').trim());
   if (!dates.length && !notes.length) return footer ? `<div class="doc-extras footer-only">${footer}</div>` : '';
   const datesHTML = dates.length ? `
-    <div class="doc-dates">
+    <div class="doc-dates"${editAt('#datesList [data-field="what"]', 'the dates')}>
       ${x.datesTitle ? `<div class="doc-extras-title"${fs('extras.datesTitle')}>${esc(x.datesTitle)}</div>` : ''}
       ${dates.map((d) => `<div class="doc-date"><b${fsItem(d, 'what')}>${esc(d.what)}</b>${d.what && d.when ? ' – ' : ''}<span${fsItem(d, 'when')}>${esc(d.when)}</span></div>`).join('')}
     </div>` : '';
   const notesHTML = notes.length ? `
-    <div class="doc-notes">
+    <div class="doc-notes"${editAt('#notesList [data-field="heading"]', 'the notes')}>
       ${x.notesTitle ? `<div class="doc-extras-title"${fs('extras.notesTitle')}>${esc(x.notesTitle)}</div>` : ''}
       ${notes.map((n) => `<p>${n.heading ? `<b${fsItem(n, 'heading')}>${esc(n.heading)}</b> ` : ''}<span${fsItem(n, 'text')}>${esc(n.text)}</span></p>`).join('')}
     </div>` : '';
@@ -1423,7 +1485,7 @@ function renderSheet() {
   const leaders = b.showLeaders === false ? [] : b.leaders.filter((l) => l.name || l.phone);
   const lCols = leaders.length > 8 ? 3 : leaders.length > 4 ? 2 : 1;
   const leadersHTML = leaders.length ? `
-    <div class="doc-leaders">
+    <div class="doc-leaders"${editAt('#leadersList [data-field="name"]', 'the leaders')}>
       ${b.leadersLabel ? `<div class="doc-leaders-label"${fs('branding.leadersLabel')}>${esc(b.leadersLabel)}</div>` : ''}
       <div class="doc-leaders-grid" style="grid-template-columns:repeat(${lCols}, auto auto);">
         ${leaders.map((l) => `<span class="l-name"${fsItem(l, 'name')}>${esc(l.name)}</span><span class="l-phone"${fsItem(l, 'phone')}>${esc(l.phone)}</span>`).join('')}
@@ -1432,7 +1494,7 @@ function renderSheet() {
 
   const usedCats = state.categories.filter((c) => c.label);
   const legendHTML = o.showLegend && usedCats.length
-    ? `<div class="doc-legend">${usedCats.map((c) => `<span style="background:${esc(c.color)}">${esc(c.label)}</span>`).join('')}</div>` : '';
+    ? `<div class="doc-legend"${editAt('#categoriesList input[type="text"]', 'the highlights')}>${usedCats.map((c) => `<span style="background:${esc(c.color)}">${esc(c.label)}</span>`).join('')}</div>` : '';
 
   const groups = weekGroups();
 
@@ -1475,14 +1537,14 @@ function renderSheet() {
 
   sheet.innerHTML = `
     <div class="doc-header">
-      <div class="doc-logo">${logoHTML()}</div>
+      <div class="doc-logo"${editAt('#btnLogo', 'the logo')}>${logoHTML()}</div>
       <div class="doc-titles">
-        <div class="doc-group"${fs('branding.groupName')}>${state.branding.groupName.trim() ? groupNameHTML() : '<span class="ph">Your Scout Group</span>'}</div>
-        <div class="doc-title"${fs('branding.titleTemplate')}>${esc(titleText())}</div>
+        <div class="doc-group"${fs('branding.groupName')}${editAt('[data-bind="branding.groupName"]', 'the group name')}>${state.branding.groupName.trim() ? groupNameHTML() : '<span class="ph">Your Scout Group</span>'}</div>
+        <div class="doc-title"${fs('branding.titleTemplate')}${editAt('[data-bind="branding.titleTemplate"]', 'the title')}>${esc(titleText())}</div>
       </div>
       <div class="doc-side">
-        <div class="doc-side-row">${leadersHTML}${b.headerNote ? `<div class="doc-note"${fs('branding.headerNote')}>${esc(b.headerNote)}</div>` : ''}</div>
-        ${b.versionText ? `<div class="doc-version"${fs('branding.versionText')}>${esc(b.versionText)}</div>` : ''}
+        <div class="doc-side-row">${leadersHTML}${b.headerNote ? `<div class="doc-note"${fs('branding.headerNote')}${editAt('[data-bind="branding.headerNote"]', 'the heading note')}>${esc(b.headerNote)}</div>` : ''}</div>
+        ${b.versionText ? `<div class="doc-version"${fs('branding.versionText')}${editAt('[data-bind="branding.versionText"]', 'the version note')}>${esc(b.versionText)}</div>` : ''}
       </div>
     </div>
     <div class="doc-strip"></div>
@@ -1492,7 +1554,7 @@ function renderSheet() {
       <thead><tr>${cols.map((c, i) => `<th class="c-${c.key}"><span class="th-l">${esc(c.label)}</span>${i < cols.length - 1 ? `<span class="col-grip" data-col="${i}" title="Drag to resize"></span>` : ''}</th>`).join('')}</tr></thead>
       <tbody>${body || `<tr class="empty-row"><td colspan="${cols.length}">No activities yet — use <b>Generate meeting dates</b> (under <i>Term &amp; meeting night</i>) or <b>Add activity</b>, or <button type="button" class="link-btn ph" data-example>fill in example activities</button> to start from.</td></tr>`}</tbody>
     </table>
-    ${extrasHTML(b.footerText ? `<div class="doc-footer"${fs('branding.footerText')}>${esc(b.footerText)}</div>` : '', (b.footerText || '').length > FOOTER_BESIDE_MAX)}`;
+    ${extrasHTML(b.footerText ? `<div class="doc-footer"${fs('branding.footerText')}${editAt('[data-bind="branding.footerText"]', 'the footer')}>${esc(b.footerText)}</div>` : '', (b.footerText || '').length > FOOTER_BESIDE_MAX)}`;
   markTableEdges($('.prog', sheet));
   // Where others working on it are (js/live.js)
   if (typeof liveMarkCells === 'function') liveMarkCells();
@@ -3639,6 +3701,7 @@ function bindEvents() {
     if (b) { closeCalendar(); openProgram(b.dataset.open); }
   };
   initCalendar();
+  initEditChips();
   $('#btnSave').onclick = saveProgramAs;
   $('#btnExport').onclick = (e) => openExportPopover(e.currentTarget);
   $('#btnReset').onclick = resetAll;
