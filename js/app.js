@@ -2028,6 +2028,8 @@ function challengeIconOnly(c) {
 function renderAll() {
   // A program in a group's library has the group's styling, locked (js/account.js)
   if (typeof applyLibrary === 'function') applyLibrary(state, undefined, false);
+  // Its term, for the group calendar to open at (js/calendar.js)
+  if (typeof noteCalendarTerm === 'function') noteCalendarTerm();
   // ...and once its term has ended, it's kept as it was
   const readOnly = typeof libraryReadOnly === 'function' && libraryReadOnly();
   document.body.classList.toggle('read-only', readOnly);

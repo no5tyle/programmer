@@ -56,9 +56,24 @@ async function openTerm1(page) {
 }
 const item = (page, text) => page.locator('.cal-item', { hasText: text });
 
-test("opens from the Programs list at the term that's on, in the program's place", async ({ page }) => {
+test("opens at the term of the group's program opened most recently, remembered once another's open", async ({ page }) => {
+  await open(page);
+  // A Term 1 2027 program of the group's is open: its term
+  await expect.poll(() => page.evaluate(() => libItem(library.current)?.owner)).toBe('group:g1');
+  await page.click('.dir-cal');
+  await expect(page.locator('#calTerm')).toHaveValue('2027-1');
+  await page.click('#calClose');
+  // Nothing of the group's open now (as with the leader's own program open): the term last opened
+  await page.evaluate(() => { library.current = null; });
+  await page.click('.dir-cal');
+  await expect(page.locator('#calTerm')).toHaveValue('2027-1');
+  await expect(page.locator('.cal-page')).toHaveCount(2);
+});
+
+test("opens from the Programs list in the program's place, at the term that's on when no program of the group's has been", async ({ page }) => {
   const server = await open(page);
   await expect(page.locator('.dir-cal')).toHaveText('Group calendar');
+  await page.evaluate(() => { library.current = null; localStorage.removeItem('scoutProgramBuilder.calendarTerm'); });
   await page.click('.dir-cal');
   await expect(page.locator('#calTerm')).toHaveValue('2026-4');
   await expect(page.locator('.dir-cal')).toHaveAttribute('aria-current', 'true');
