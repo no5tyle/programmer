@@ -645,7 +645,7 @@ function renderMobileCalendar() {
     const d = parseDate(iso);
     return `<div class="m-cal-day"><div class="m-cal-date">${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}${holidays[iso] ? ` <span class="cal-phname">${esc(holidays[iso])}</span>` : ''}</div>
       ${on.map((i) => `<button type="button" class="m-cal-item${i.noMeeting ? ' cal-off' : ''}${i.kind === 'event' ? ' cal-event' : ''}" data-cal-item="${esc(i.key)}"${i.color ? ` style="--c:${esc(i.color)};--t:${mixWithWhite(i.color, 0.22)}"` : ''}>
-        <span class="cal-who">${esc(i.kind === 'event' ? (i.units ? i.units.map((u) => u.name).join(', ') : 'Group') : i.unit?.name || '')}</span>
+        ${i.kind === 'event' && !i.units ? '' : `<span class="cal-who">${esc(i.kind === 'event' ? i.units.map((u) => u.name).join(', ') : i.unit?.name || '')}</span>`}
         <span class="cal-what">${esc(i.title)}</span>${[i.time, i.where].filter(Boolean).length && !i.noMeeting ? `<span class="cal-where">${esc([i.time, i.where].filter(Boolean).join(' · '))}</span>` : ''}</button>`).join('')}</div>`;
   };
   box.innerHTML = `

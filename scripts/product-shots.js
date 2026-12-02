@@ -19,6 +19,24 @@ const port = 8798;
 const BASE = `http://localhost:${port}`;
 const EXAMPLE = require('../examples/example-program.json');
 
+/** The troop meets on Wednesdays, the night after the Cubs, with a hike of its own: as the group calendar shows it. */
+function troop(p) {
+  const next = (iso) => (iso ? new Date(Date.parse(`${iso}T12:00:00Z`) + 864e5).toISOString().slice(0, 10) : iso);
+  const rows = p.data.rows.map((r) => ({ ...r, id: `t${r.id}`, date: next(r.date), endDate: next(r.endDate), activity: r.activity === 'Pack Holiday' ? 'Troop hike' : (r.activity || '').replace(/Cubs/g, 'Scouts') }));
+  return { ...p, data: { ...p.data, rows, extras: { ...p.data.extras, dates: [] } } };
+}
+
+/** The group's own events on its calendar for Term 1 2027. */
+const CALENDAR = {
+  title: '1st Wattle Creek: Term 1', hidden: [], termEnd: '2027-04-09', updatedAt: '2026-11-20T00:00:00.000Z', updatedBy: { id: 'u1', name: 'Akela' },
+  notes: 'Scout hall: 12 Example St, Wattle Creek. Questions: Akela, akela@example.com',
+  events: [
+    { id: 'agm', title: 'Group AGM', start: '2027-02-21', end: '', time: '2pm', where: 'Scout hall', units: 'all' },
+    { id: 'camp', title: 'Group camp', start: '2027-03-19', end: '2027-03-21', time: '', where: 'Woodhouse', units: 'all' },
+    { id: 'bee', title: 'Working bee', start: '2027-02-06', end: '', time: '9am', where: 'Scout hall', units: 'all' },
+  ],
+};
+
 /** The example program in other sections and terms, for the programs list. */
 function others() {
   const make = (id, section, sectionName, color, year, term) => program(id, {
@@ -29,7 +47,7 @@ function others() {
   const own = (p, unit) => ({ ...p, unit, data: { ...p.data, unit } });
   return [own(make('joey1111', 'joeys', 'Joeys', '#A05A2C', 2027, 1), 'myjoeys'), own(make('cubs2026', 'cubs', 'Cubs', '#FFC82E', 2026, 4), 'mycubs'),
     // The group's library: kept by the group under its units, open to every leader in it
-    library(make('scout111', 'scouts', 'Scouts', '#00AE42', 2027, 1), 'kingfisher'),
+    library(troop(make('scout111', 'scouts', 'Scouts', '#00AE42', 2027, 1)), 'kingfisher'),
     library(make('scout112', 'scouts', 'Scouts', '#00AE42', 2026, 4), 'kingfisher'),
     library(make('cubs3333', 'cubs', 'Cubs', '#FFC82E', 2027, 1), 'banksia')];
 }
@@ -176,6 +194,17 @@ async function fonts(page) {
     await page.waitForSelector('.modal h2:has-text("library")');
     await shot(page, 'library');
     await page.keyboard.press('Escape');
+
+    // The group calendar: every unit's term on one page, with the group's events
+    server2.calendars.set('g1/2027-1', CALENDAR);
+    await page.click('.dir-cal');
+    await page.selectOption('#calTerm', '2027-1');
+    await page.waitForSelector('.cal-page');
+    await fonts(page);
+    await page.evaluate(() => renderCalendar());
+    await page.locator('.toast').evaluateAll((ts) => ts.forEach((t) => t.remove()));
+    await shot(page, 'group-calendar');
+    await page.evaluate(() => closeCalendar());
     await ctx.close();
 
     // On a phone
@@ -189,6 +218,21 @@ async function fonts(page) {
     await q.locator('.toast').evaluateAll((ts) => ts.forEach((t) => t.remove()));
     await shot(q, 'phone');
     await phone.close();
+
+    // The group calendar on a phone: week by week
+    const phone2 = await browser.newContext({ ...iphone, locale: 'en-AU', timezoneId: 'Australia/Adelaide', baseURL: BASE });
+    const r = await phone2.newPage();
+    const server3 = await mockAccount(r, { signedIn: true, limit: null, groups: [GROUP], programs: [program('prog1111', EXAMPLE, { version: 3 }), ...others()] });
+    server3.libraries.set('g1', LIBRARY);
+    server3.calendars.set('g1/2027-1', CALENDAR);
+    await openAccountApp(r, SIGN_IN_LINK);
+    await r.waitForFunction(() => typeof openCalendar === 'function' && library.items.length > 1);
+    await r.evaluate(() => openCalendar('g1', 2027, 1));
+    await r.waitForSelector('.m-cal-item');
+    await fonts(r);
+    await r.locator('.toast').evaluateAll((ts) => ts.forEach((t) => t.remove()));
+    await shot(r, 'group-calendar-phone');
+    await phone2.close();
 
     // The family page, drawn by the API's renderer
     if (process.argv.includes('--family')) {
