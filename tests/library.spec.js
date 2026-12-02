@@ -11,7 +11,7 @@ const UNITS = [
   { id: 'wattle', name: 'Wattle Cubs', section: 'cubs' }, { id: 'mob', name: 'Mob', section: 'joeys' },
   { id: 'banksia', name: 'Banksia Cubs', section: 'cubs' },
 ];
-const STYLING = { shared: { groupName: '1st Example', font: 'Lexend', headerStyle: 'solid', tableStyle: 'rounded' }, sections: { cubs: { color: '#0B6E4F' } } };
+const STYLING = { shared: { groupName: '1st Example', font: 'Lexend', headerStyle: 'solid', tableStyle: 'open' }, sections: { cubs: { color: '#0B6E4F' } } };
 const inUnit = (id, unit, name, term = EXAMPLE.term) =>
   program(id, { ...EXAMPLE, unit, term }, { name, owner: 'group:g1', unit, version: 2, year: term.year, term: term.term });
 const PAST_TERM = { ...EXAMPLE.term, year: 2025, term: 4, start: '2025-10-13', end: '2025-12-12' };
@@ -117,9 +117,9 @@ test("a library program has the group's styling and its unit's name, locked; the
   await unit(page, 'banksia').locator('.term-tab.has').click();
   await expect.poll(() => page.evaluate(() => library.current)).toBe('lib22222');
   expect(await page.evaluate(() => ({ ...state.branding, logo: undefined, leaders: undefined }))).toMatchObject({
-    font: 'Lexend', headerStyle: 'solid', tableStyle: 'rounded', groupName: '1st Example', color: '#0B6E4F', section: 'cubs', sectionName: 'Banksia Cubs',
+    font: 'Lexend', headerStyle: 'solid', tableStyle: 'open', groupName: '1st Example', color: '#0B6E4F', section: 'cubs', sectionName: 'Banksia Cubs',
   });
-  await expect(page.locator('#sheet')).toHaveAttribute('data-table', 'rounded');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-table', 'open');
   for (const bind of ['font', 'headerStyle', 'tableStyle', 'groupName', 'color', 'section', 'sectionName']) {
     await expect(page.locator(`[data-bind="branding.${bind}"]`).first()).toBeDisabled();
   }

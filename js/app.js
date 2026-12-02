@@ -215,6 +215,8 @@ function normalise(raw) {
   const s = { ...d, ...raw };
   s.branding = { ...d.branding, ...(raw.branding || {}) };
   if (!['named', 'emblem'].includes(s.branding.logoStyle)) s.branding.logoStyle = 'named';
+  // A style that's gone (Rounded, Cards) is the grid
+  if (!TABLE_STYLES.includes(s.branding.tableStyle)) s.branding.tableStyle = 'classic';
   s.term = { ...d.term, ...(raw.term || {}) };
   s.options = { ...d.options, ...(raw.options || {}) };
   s.extras = { ...d.extras, ...(raw.extras || {}) };
@@ -1402,7 +1404,7 @@ function renderSheet() {
   sheet.style.setProperty('--head-bg', headBg);
   sheet.style.setProperty('--head-fg', headFg);
   sheet.style.setProperty('--title', titleColor);
-  // The table's look: the grid (classic), a rounded outer edge with soft lines inside, or open (no column lines)
+  // The table's look: the grid (classic), or open (no column lines)
   sheet.dataset.table = TABLE_STYLES.includes(b.tableStyle) ? b.tableStyle : 'classic';
   // Every other week lightly shaded, under the rows' own highlights
   sheet.classList.toggle('striped', b.striped === true);
@@ -1458,8 +1460,8 @@ function renderSheet() {
       return `<td class="c-week${wcls}" rowspan="${g.rows.length}" data-align="${wst?.a || c.align || 'center'}"${ws ? ` data-week="${toISO(ws)}"` : ''}${wstyle}><span class="wk">${esc(label)}</span>${add}</td>`;
     }).join('');
     const cls = [r.noMeeting && 'no-meeting', r.emptyWeek && 'empty-week', i > 0 && cols[0]?.key === 'week' && 'cont'].filter(Boolean).join(' ');
-    // A week's first and last rows (Cards draws a week as one band), and every other week (striped)
-    const wk = `${i === 0 ? ' data-wk-first' : ''}${i === g.rows.length - 1 ? ' data-wk-last' : ''}${gi % 2 ? ' data-stripe' : ''}`;
+    // Every other week (shaded, if the program's striped)
+    const wk = gi % 2 ? ' data-stripe' : '';
     return `<tr data-id="${r.id}"${cls ? ` class="${cls}"` : ''}${wk}>${cells}</tr>`;
   }).join('')).join('');
 
@@ -1491,13 +1493,10 @@ function renderSheet() {
   renderNotes();
 }
 
-/** The table styles: Grid (classic), Rounded, Open and Cards. */
-const TABLE_STYLES = ['classic', 'rounded', 'open', 'cards'];
 
 /**
  * Marks each cell on the table's outer edge (e-l, e-r, e-t, e-b), counting the cells that span rows (a week's) and
- * columns (a week off), whatever the columns' order: the Rounded and Open styles draw the outside edge and round
- * its corners on these cells. Also each cell at the top or bottom of its week (g-t, g-b), for Cards' bands.
+ * columns (a week off), whatever the columns' order: the Open style rounds the heading's ends on these cells.
  */
 function markTableEdges(table) {
   if (!table) return;
@@ -1514,8 +1513,6 @@ function markTableEdges(table) {
       cell.classList.toggle('e-r', ci + cs >= width);
       cell.classList.toggle('e-t', ri === 0);
       cell.classList.toggle('e-b', ri + rs >= rows.length);
-      cell.classList.toggle('g-t', tr.hasAttribute('data-wk-first'));
-      cell.classList.toggle('g-b', !!rows[ri + rs - 1]?.hasAttribute('data-wk-last'));
       ci += cs;
     }
   });
@@ -1556,7 +1553,7 @@ function measureColumnNeeds(sheet, cls) {
     const content = cell.firstElementChild;
     if (!key || !content || content.classList.contains('ph')) return;   // screen-only prompts
     const cs = getComputedStyle(cell);
-    // Its padding, and the table's outer edge where a style draws it on the cell (Rounded)
+    // Its padding, and any border a style draws on the cell
     const w = content.offsetWidth + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
       + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) + 1.5;
     need[key] = Math.max(need[key] || 0, w);
