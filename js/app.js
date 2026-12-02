@@ -1369,12 +1369,19 @@ function rangeText(a, b) {
 }
 
 /** Under the table: "Dates for your calendar" on the left and a box of notes on the right. */
-function extrasHTML() {
+/** A footer longer than this goes under the dates and notes, across the page, rather than beside them. */
+const FOOTER_BESIDE_MAX = 120;
+
+/**
+ * Under the table: the dates and notes, and the footer, at the right beside them (or across the page under them,
+ * if it's long).
+ */
+function extrasHTML(footer = '', footerUnder = false) {
   const x = state.extras;
   const dates = x.dates.filter((d) => (d.what || '').trim() || (d.when || '').trim() || d.date)
     .map((d) => ({ ...d, when: (d.when || '').trim() || rangeText(d.date, d.endDate) }));
   const notes = x.notes.filter((n) => (n.heading || '').trim() || (n.text || '').trim());
-  if (!dates.length && !notes.length) return '';
+  if (!dates.length && !notes.length) return footer ? `<div class="doc-extras footer-only">${footer}</div>` : '';
   const datesHTML = dates.length ? `
     <div class="doc-dates">
       ${x.datesTitle ? `<div class="doc-extras-title"${fs('extras.datesTitle')}>${esc(x.datesTitle)}</div>` : ''}
@@ -1385,7 +1392,8 @@ function extrasHTML() {
       ${x.notesTitle ? `<div class="doc-extras-title"${fs('extras.notesTitle')}>${esc(x.notesTitle)}</div>` : ''}
       ${notes.map((n) => `<p>${n.heading ? `<b${fsItem(n, 'heading')}>${esc(n.heading)}</b> ` : ''}<span${fsItem(n, 'text')}>${esc(n.text)}</span></p>`).join('')}
     </div>` : '';
-  return `<div class="doc-extras ${dates.length && notes.length ? '' : 'single'}">${datesHTML}${notesHTML}</div>`;
+  const cls = [dates.length && notes.length ? '' : 'single', footer && !footerUnder ? 'with-footer' : ''].filter(Boolean).join(' ');
+  return `<div class="doc-extras ${cls}">${datesHTML}${notesHTML}${footer && !footerUnder ? footer : ''}</div>${footer && footerUnder ? footer : ''}`;
 }
 
 function renderSheet() {
@@ -1484,8 +1492,7 @@ function renderSheet() {
       <thead><tr>${cols.map((c, i) => `<th class="c-${c.key}"><span class="th-l">${esc(c.label)}</span>${i < cols.length - 1 ? `<span class="col-grip" data-col="${i}" title="Drag to resize"></span>` : ''}</th>`).join('')}</tr></thead>
       <tbody>${body || `<tr class="empty-row"><td colspan="${cols.length}">No activities yet — use <b>Generate meeting dates</b> (under <i>Term &amp; meeting night</i>) or <b>Add activity</b>, or <button type="button" class="link-btn ph" data-example>fill in example activities</button> to start from.</td></tr>`}</tbody>
     </table>
-    ${extrasHTML()}
-    ${b.footerText ? `<div class="doc-footer"${fs('branding.footerText')}>${esc(b.footerText)}</div>` : ''}`;
+    ${extrasHTML(b.footerText ? `<div class="doc-footer"${fs('branding.footerText')}>${esc(b.footerText)}</div>` : '', (b.footerText || '').length > FOOTER_BESIDE_MAX)}`;
   markTableEdges($('.prog', sheet));
   // Where others working on it are (js/live.js)
   if (typeof liveMarkCells === 'function') liveMarkCells();

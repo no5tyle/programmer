@@ -649,6 +649,11 @@ body.mobile .prog .col-grip { display: none; }
   margin-top: 3mm; font-size: max(7pt, calc(var(--fs) * .95)); line-height: 1.3;
 }
 .doc-extras.single { grid-template-columns: minmax(0, 1fr); }
+/* The footer, at the right beside the dates and notes: as wide as its text, up to about a third of the page */
+.doc-extras.with-footer { grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr) fit-content(28%); }
+.doc-extras.single.with-footer { grid-template-columns: minmax(0, 1fr) fit-content(30%); }
+.doc-extras .doc-footer { margin-top: 0; align-self: end; text-align: right; }
+.doc-extras.footer-only { display: flex; justify-content: flex-end; }
 .doc-extras-title { font-weight: 800; margin-bottom: .35em; }
 .doc-date { margin: .15em 0; }
 .doc-date b { font-weight: 700; }

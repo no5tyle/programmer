@@ -132,3 +132,27 @@ test("an empty cell's prompt isn't in the app-made PDF", async ({ page }) => {
   expect(prompts.before).toBe(true);
   expect(prompts.during).toEqual(['none']);
 });
+
+test('the footer sits at the right beside the dates and notes, or across the page under them if it is long', async ({ page }) => {
+  const set = (footer, extras = true) => page.evaluate(([f, e]) => {
+    state.extras.dates = e ? [{ id: 'd1', what: 'Gang Show', when: '', date: '2026-11-21', endDate: '' }] : [];
+    state.extras.notes = e ? [{ id: 'n1', heading: 'Uniform:', text: 'full uniform every week.' }] : [];
+    state.branding.footerText = f; save(); renderAll();
+  }, [footer, extras]);
+  const footer = page.locator('#sheet .doc-footer');
+  await set('1st Example Scout Group · akela@example.com');
+  await expect(page.locator('.doc-extras')).toHaveClass(/with-footer/);
+  await expect(page.locator('.doc-extras > .doc-footer')).toHaveCount(1);
+  const [notes, foot, row] = await Promise.all([page.locator('.doc-notes').boundingBox(), footer.boundingBox(), page.locator('.doc-extras').boundingBox()]);
+  expect(foot.x).toBeGreaterThan(notes.x + notes.width - 1);   // beside the notes
+  expect(Math.abs(foot.y + foot.height - (row.y + row.height))).toBeLessThan(1.5);   // at the foot of the dates and notes
+  expect(Math.abs(foot.x + foot.width - (row.x + row.width))).toBeLessThan(1.5);   // and at the right
+  expect(await footer.evaluate((e) => getComputedStyle(e).textAlign)).toBe('right');
+  // On its own: still at the right
+  await set('1st Example Scout Group · akela@example.com', false);
+  await expect(page.locator('.doc-extras.footer-only > .doc-footer')).toHaveCount(1);
+  // Long: across the page, under the dates and notes
+  await set('x'.repeat(10) + ' A much longer footer that runs on and on: the Scout Hall, 12 Example St; questions to Akela, akela@example.com, or any leader.');
+  await expect(page.locator('.doc-extras')).not.toHaveClass(/with-footer/);
+  await expect(page.locator('.doc-extras + .doc-footer')).toHaveCount(1);
+});
