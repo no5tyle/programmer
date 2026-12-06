@@ -975,7 +975,8 @@ body.mobile .prog .col-grip { display: none; }
 .term-tab { display: inline-flex; align-items: center; gap: 3px; border: 1px dashed var(--line, rgba(60,60,67,.3)); border-radius: 999px; background: transparent;
   justify-content: center; min-width: 0; padding: 3px 4px; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; overflow: hidden; }
 .term-tab.more { padding: 3px 8px; }
-.term-tab:not(.more) { gap: 4px; padding: 6px 8px; font-size: 13px; }
+/* Term and year on one baseline, whatever their sizes */
+.term-tab:not(.more) { gap: 4px; padding: 6px 8px; font-size: 13px; align-items: baseline; line-height: 1.2; }
 .term-tab small { font-size: 12px; font-weight: 500; opacity: .75; }
 .dir-hint { margin: 0 8px 10px 14px; font-size: 12px; color: var(--muted); }
 .term-tab.has { border-style: solid; background: var(--surface, #fff); color: var(--ink, inherit); }
