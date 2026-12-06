@@ -306,7 +306,7 @@ function save() {
     syncSoon();
   } catch {
     setSaveState('failed');
-    toast('Could not save in this browser (storage full?). Use "Save file" to keep a copy.', 'error');
+    toast('Could not save in this browser (storage full?). Use File, then Save file, to keep a copy.', 'error');
   }
 }
 const saveLater = debounce(save, 400);
@@ -394,7 +394,7 @@ async function deleteProgram(id) {
     title: 'Delete this program?',
     body: signedIn() && item.version != null
       ? `<p><strong>${esc(item.name)}</strong>${item.group ? ` (${esc(item.group)})` : ''} will be deleted from your account, on every device. It can be brought back for 30 days, under <strong>Data</strong> in your qStored account.</p>`
-      : `<p><strong>${esc(item.name)}</strong>${item.group ? ` (${esc(item.group)})` : ''} will be removed from this browser. This can't be undone, so use <strong>Save file</strong> first if you might want it again.</p>`,
+      : `<p><strong>${esc(item.name)}</strong>${item.group ? ` (${esc(item.group)})` : ''} will be removed from this browser. This can't be undone, so use <strong>File</strong>, then <strong>Save file</strong>, first if you might want it again.</p>`,
     buttons: [{ label: 'Cancel', value: false, cls: 'btn-text' }, { label: 'Delete', value: true, cls: 'btn-danger' }],
   });
   if (!ok) return;
@@ -550,7 +550,8 @@ function renderDirectory() {
       </span>
     </div>`;
   const head = (g) => {
-    if (g.own) return `<div class="dir-head dir-own">${esc(g.name)}<button type="button" class="btn-link dir-units" data-own-units>Units</button></div>`;
+    // Changing your units is the Units button at the top of the list: not repeated here
+    if (g.own) return `<div class="dir-head dir-own">${esc(g.name)}</div>`;
     const mark = g.library ? '<svg class="dir-lib-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M8 19V5M12 19l3-14 4 1-3 14z"/></svg>'
       : `<span class="dir-dot"${g.color ? ` style="background:${esc(g.color)}"` : ''}></span>`;
     // The group's owner and admins: its units and styling, on the group site
@@ -566,7 +567,7 @@ function renderDirectory() {
     const out = !!x?.owner && managesGroup(groupFor(x.owner)) && ownMode() !== 'group';
     const into = !!x && !x.owner && myGroups().length > 0;
     moveBtn.hidden = !(account && x && x.version != null && !x.hold && (out || into));
-    moveBtn.textContent = out ? 'Move to my programs' : "Move to a group's library";
+    moveBtn.textContent = out ? 'Move to my programs' : 'Move to my group';
   }
   box.innerHTML = keys.map((k) => {
     const g = groups.get(k);
@@ -578,6 +579,8 @@ function renderDirectory() {
   }).join('') || (typeof dirLoading === 'function' && dirLoading()
     ? '<p class="dir-loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading your programs…</p>'
     : '<p class="dir-empty">No programs yet.</p>');
+  // What a dashed term means: said once, under the first units that have one
+  box.querySelectorAll('.dir-hint').forEach((el, i) => { if (i) el.remove(); });
   if (accountsOn() && !account) {
     box.insertAdjacentHTML('beforeend', `<div class="dir-signin"><span>Sign in to save your program to your account, and open it on any device.</span>
       <button class="btn btn-outline btn-sm" type="button" data-dir-signin>Sign in</button></div>`);
@@ -595,7 +598,7 @@ function emptyStateHTML() {
   const group = account && typeof myGroups === 'function' ? myGroups().find((g) => g.plan && myUnitsOf(g.id).length) : null;
   const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
   if (mode === 'group') {
-    return `${icon}<h2>Your programs are in ${esc(group?.name || "your group")}'s library</h2>
+    return `${icon}<h2>Your programs are with ${esc(group?.name || "your group")}</h2>
       <p>Each of your units there has a program ready for every term. Choose a term on the left to open or start it.</p>`;
   }
   if (mode === 'units') {
@@ -2109,7 +2112,7 @@ function renderAll() {
   if (note) {
     note.hidden = !readOnly;
     if (readOnly === 'group') {
-      note.innerHTML = `Your group's Group plan covers your programs in its library, so this one of your own is kept as it was. Move it into one of your units there to carry on with it. <button type="button" class="btn btn-outline btn-sm" data-move-current>Move to the group's library</button>`;
+      note.innerHTML = `Your group's Group plan covers your programs with the group, so this one of your own is kept as it was. Move it into one of your units there to carry on with it. <button type="button" class="btn btn-outline btn-sm" data-move-current>Move to the group</button>`;
       note.querySelector('[data-move-current]').onclick = () => openLibraryBox();
     }
     else if (readOnly) note.textContent = `Term ${state.term.term} ${state.term.year} has ended, so this program is kept as it was. You can still print it, save a PDF or export it.`;
@@ -2580,6 +2583,7 @@ function onOpenersButton(target) {
   if (pop.hidden || !popCtx) return false;
   if (target.closest('#rowHandle')) return popCtx.type === 'row' && popCtx.id === handleRow;
   if (target.closest('#btnExport')) return popCtx.type === 'export';
+  if (target.closest('#btnFile')) return popCtx.type === 'file';
   const cell = target.closest('#sheet td.clickable');
   if (cell) return popCtx.type === cell.dataset.pop && popCtx.id === cell.closest('tr')?.dataset.id;
   const add = target.closest('[data-add-week]');
@@ -3246,11 +3250,11 @@ async function openHelp() {
     ['How do I change the term or meeting night?', 'Open <b>Term &amp; meeting night</b> (in <b>Settings</b>, above the program, or the menu on a phone), choose the term and night, then press <b>Generate meeting dates</b>.'],
     ['How do I add an activity?', 'Click any cell on the program and type. <b>Add activity</b> adds one on the next meeting night; the <b>+</b> by a week\'s name adds one on any day of that week.'],
     ['How do I mark a week off, like a public holiday?', 'Click the <b>⋮</b> at the right-hand end of the row and choose <b>Mark as no meeting</b>. On a phone, tap the week and turn on <b>No meeting this week</b>.'],
-    ['How do I print it or send it to families?', '<b>Export</b>, then <b>Print</b> or <b>Save as PDF</b>. <b>Calendar for families</b> gives a file that adds every meeting to their phone\'s calendar. On a phone, use <b>Share</b>.'],
-    ['How do I give it to another leader?', 'Press <b>Save file</b> and send them the file (by email or message). They open it with <b>Open</b>. On a phone: <b>Share</b>, then <b>Full program file</b>.'],
+    ['How do I print it or send it to families?', '<b>Share</b>, then <b>Print</b> or <b>Save as PDF</b>. <b>Calendar for families</b> gives a file that adds every meeting to their phone\'s calendar. On a phone, use <b>Share</b>.'],
+    ['How do I give it to another leader?', 'Press <b>File</b>, then <b>Save file</b>, and send them the file (by email or message). They open it with <b>File</b>, then <b>Open a file</b>. On a phone: <b>Share</b>, then <b>Full program file</b>.'],
     accountsOn()
       ? ['How do I use it on another computer or phone?', '<b>Sign in</b> on both, with the same email address. Your programs save to your account, so they\'re there on any device you sign in on. There\'s no password: we email you a link.']
-      : ['How do I use it on another computer or phone?', 'Your programs are saved in this browser only. Save a file here (<b>Save file</b>), then use <b>Open</b> on the other one.'],
+      : ['How do I use it on another computer or phone?', 'Your programs are saved in this browser. Save a file here (<b>File</b>, then <b>Save file</b>), then use <b>Open a file</b> on the other one.'],
     ...(accountsOn() ? [
       ['Where are my programs saved?', 'Signed in, they\'re saved to your account as you work, and the message by <b>Undo</b> says so. A free account keeps one; an Individual plan keeps a program a term for each of your units. Without signing in, one program is kept on this device. With no connection, changes are kept on the device and sent when you\'re back online.'],
       ['What if I change a program on two devices?', 'Nothing is lost. If both were changed, you\'re shown the two versions and choose which to keep, or keep both.'],
@@ -3266,29 +3270,51 @@ async function openHelp() {
   if (choice === 'tour' && typeof startTour === 'function') startTour();
 }
 
-/** Export: print, or save the PDF, the activities spreadsheet or the calendar for families. */
+/** Share: the live link, print, or save the PDF, the activities spreadsheet or the calendar for families. */
 function openExportPopover(anchor) {
   // Pressed again while its menu is open: close it
   if (!pop.hidden && popCtx?.type === 'export') { closePopover(); return; }
+  // Changes families can't see yet: said at the top, with the way to publish them (js/account.js)
+  const pending = typeof unpublishedChanges === 'function' && unpublishedChanges() && !(typeof councilHere === 'function' && councilHere());
   openPopover(anchor, `
+    ${pending ? '<p class="share-pending">Families still see the version before your latest changes. <button type="button" class="btn btn-primary btn-sm" data-export="publish">Publish changes</button></p>' : ''}
+    <div class="pop-sub">For families</div>
     <div class="menu">
+      ${accountsOn() ? '<button data-export="live"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Live link for families</button>' : ''}
       <button data-export="print"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print</button>
       <button data-export="pdf"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Save as PDF</button>
-      <button data-export="csv"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Activities spreadsheet</button>
       <button data-export="ics"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>Calendar for families</button>
-      ${accountsOn() ? '<button data-export="live"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Live link for families</button>' : ''}
     </div>
-    <p class="hint">The spreadsheet holds the activities, for editing in Excel or Google Sheets. The calendar adds every meeting to Google, Apple or Outlook calendars.</p>`, { type: 'export' });
+    <div class="pop-sub">For leaders</div>
+    <div class="menu">
+      <button data-export="csv"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Activities spreadsheet</button>
+    </div>
+    <p class="hint">${accountsOn() ? 'The live link is a page and a calendar families add once, and they update themselves. ' : ''}The calendar file adds every meeting to Google, Apple or Outlook. The spreadsheet opens in Excel or Google Sheets.</p>`, { type: 'export' });
   pop.querySelectorAll('[data-export]').forEach((b) => {
     b.onclick = () => {
       closePopover();
       const k = b.dataset.export;
       if (k === 'print') printProgram();
       else if (k === 'live') openShareBox();
+      else if (k === 'publish') publishCurrent();
       else if (k === 'pdf') downloadPdf();
       else if (k === 'csv') exportCsv();
       else exportCalendar();
     };
+  });
+}
+
+/** File: open a program file (or a spreadsheet of activities), or save this one as a file. */
+function openFileMenu(anchor) {
+  if (!pop.hidden && popCtx?.type === 'file') { closePopover(); return; }
+  openPopover(anchor, `
+    <div class="menu">
+      <button id="btnImport" data-file="open"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open a file</button>
+      <button id="btnSave" data-file="save"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Save file</button>
+    </div>
+    <p class="hint">Save file keeps the whole program as a file: a copy to keep, to move to another device, or to give another leader. Open brings one back, or adds activities from a spreadsheet.</p>`, { type: 'file' });
+  pop.querySelectorAll('[data-file]').forEach((b) => {
+    b.onclick = () => { closePopover(); if (b.dataset.file === 'open') importJson(); else saveProgramAs(); };
   });
 }
 
@@ -3331,7 +3357,7 @@ async function newProgram() {
     title: 'Start a new program',
     body: (how === 'replace'
       ? "<p>The new program takes this one's place on this device. It keeps your branding, leaders, columns and lists, with fresh meeting dates.</p>"
-      : '<p>The new one keeps your branding, leaders, columns and lists, with fresh meeting dates. A program in a group\'s library has the group\'s styling.</p>')
+      : '<p>The new one keeps your branding, leaders, columns and lists, with fresh meeting dates. A group\'s program has the group\'s styling.</p>')
       + (choosing ? `<label class="field"><span>Keep it in</span><select id="newPlace">${places.map((x) => `<option value="${esc(x.value)}"${x.value === (here || 'me') ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>` : ''),
     buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' },
       { label: `Same term (T${t.term} ${t.year})`, value: 'same', cls: 'btn-outline' },
@@ -3627,6 +3653,12 @@ function bindEvents() {
     const tr = e.target.closest('tbody tr[data-id]');
     if (tr) showHandle(tr);
   });
+  // A tablet has no hover: tapping a row shows its ⋮ too
+  sheet.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    const tr = e.target.closest('tbody tr[data-id]');
+    if (tr) showHandle(tr);
+  });
   $('#canvas').addEventListener('mouseleave', (e) => { if (!handle.contains(e.relatedTarget) && pop.hidden) hideHandle(); });
   $('#canvas').addEventListener('scroll', () => {
     if (document.body.classList.contains('tour-handle')) return;   // the tour has the ⋮ and its menu open
@@ -3645,7 +3677,7 @@ function bindEvents() {
   $('#btnHistory').onclick = () => openHistoryBox();
   $('#btnReady').onclick = () => readyForLeader();
   $('#btnPublish').onclick = () => publishCurrent();
-  $('#btnImport').onclick = importJson;
+  $('#btnFile').onclick = (e) => openFileMenu(e.currentTarget);
   $('#btnSettings').onclick = () => setSettingsOpen(!settingsOpen());
   // Notes: for the row being worked on (or the first), in Settings' place
   $('#btnNotes').onclick = $('#btnFsNotes').onclick = () => {
@@ -3709,7 +3741,6 @@ function bindEvents() {
   };
   initCalendar();
   initEditChips();
-  $('#btnSave').onclick = saveProgramAs;
   $('#btnExport').onclick = (e) => openExportPopover(e.currentTarget);
   $('#btnReset').onclick = resetAll;
   $('#zoomSelect').onchange = (e) => { zoom = e.target.value; applyZoom(); };

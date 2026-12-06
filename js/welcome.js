@@ -39,7 +39,9 @@ function openWelcome() {
       title: 'Welcome to Program Builder',
       body: () => `
         <p>Make a one-page term program to share with your section's families. First, four quick questions so it's set up for you.</p>
-        <p class="hint">Your programs are saved in this browser only. To keep a copy or use another device, save a file (Save file on a computer; Share, then Full program file on a phone).</p>
+        <p class="hint">${accountsOn()
+          ? 'Your program saves on this device as you go. Sign in (top right) to keep it in your account and open it on any device.'
+          : 'Your programs are saved in this browser only. To keep a copy or use another device, save a file (File, then Save file on a computer; Share, then Full program file on a phone).'}</p>
         <label class="field"><span>Your Scout Group's name</span>
           <input type="text" id="wzGroup" value="${esc(draft.groupName)}" placeholder="e.g. 1st Example Scout Group"></label>`,
       check() {
@@ -284,10 +286,10 @@ const TOUR_DESKTOP = [
   { target: ['#btnAddRow', '#btnAddWeek'], title: 'Weeks and activities', text: 'Add one-off activities, or a week before or after the term. For a week off, use Mark as no meeting in the row\'s ⋮ menu.' },
   { target: ['#directory'], title: 'Your programs', text: accountsOn()
     ? 'Your program saves automatically, on this device. Sign in to save your programs to your account and use them on any device. They\'re listed here by section, newest term first: click one to open it, or start a New one for next term with the same branding. The « button folds the list away.'
-    : 'Programs save automatically, in this browser only. They\'re listed here by section, newest term first: click one to open it, or start a New one for next term with the same branding. To keep a copy or move to another device, use Save file.',
+    : 'Programs save automatically, in this browser only. They\'re listed here by section, newest term first: click one to open it, or start a New one for next term with the same branding. To keep a copy or move to another device, use File, then Save file.',
     enter: () => setDirectoryOpen(true) },
-  { target: ['#btnImport', '#btnSave'], padX: 1, title: 'Program files', text: 'Save file keeps the whole program as a file, to keep a copy, move to another device or share with other leaders. Open brings one back.' },
-  { target: ['#btnExport'], title: 'Export', text: 'When it\'s ready, print it, or save a PDF to send to families, a spreadsheet of the activities, or a calendar families can add to their phones. The ? beside it has help, and this tour again.' },
+  { target: ['#btnFile'], title: 'Program files', text: 'File, then Save file keeps the whole program as a file, to keep a copy, move to another device or give to another leader. Open a file brings one back.' },
+  { target: ['#btnExport'], title: 'Share', text: 'When it\'s ready, Share has everything for families: a live link, print, a PDF, or a calendar for their phones. The ? beside it has help, and this tour again.' },
 ];
 
 const TOUR_MOBILE = [

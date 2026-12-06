@@ -15,7 +15,7 @@ const STYLING = { shared: { groupName: '1st Example', font: 'Lexend', headerStyl
 const inUnit = (id, unit, name, term = EXAMPLE.term) =>
   program(id, { ...EXAMPLE, unit, term }, { name, owner: 'group:g1', unit, version: 2, year: term.year, term: term.term });
 const PAST_TERM = { ...EXAMPLE.term, year: 2025, term: 4, start: '2025-10-13', end: '2025-12-12' };
-const TABS = ['T4 26', 'T1 27', 'T2 27', 'T3 27', '…'];
+const TABS = ['Term 4 2026', 'Term 1 2027', 'Term 2 2027', 'Term 3 2027', '…'];
 
 let errors;
 test.afterEach(() => { expect(errors, 'browser errors').toEqual([]); });
@@ -41,28 +41,28 @@ const unit = (page, id) => page.locator(`.dir-unit[data-unit="${id}"]`);
 /** Opens the Group library box: Move, under the programs list. */
 async function libraryBox(page) {
   await page.click('#btnDirMove');
-  await expect(page.locator('.modal h2')).toHaveText("The group's library");
+  await expect(page.locator('.modal h2')).toHaveText('Who can use this program');
 }
 
 test('each unit shows a tab for each of its next four terms, in the sections\' order, and they don\'t count towards the free 3', async ({ page }) => {
   await open(page, { limit: 1 });
   const lib = page.locator('.dir-group:has(.dir-library)');
-  await expect(lib.locator('.dir-head')).toContainText("1st Example's library");
+  await expect(lib.locator('.dir-head')).toContainText("1st Example's programs");
   await expect(lib.locator('.dir-unit-head')).toHaveText(['Mob', 'Banksia Cubs', 'Wattle Cubs']);
   for (const u of ['mob', 'banksia', 'wattle']) await expect(unit(page, u).locator('.term-tab')).toHaveText(TABS.map((t, i) => (i < 4 ? new RegExp(t) : t)));
   // Banksia and Wattle have Term 1 2027; the rest are still to start
-  await expect(unit(page, 'banksia').locator('.term-tab.has')).toHaveText(['T1 27']);
+  await expect(unit(page, 'banksia').locator('.term-tab.has')).toHaveText(['Term 1 2027']);
   await expect(unit(page, 'mob').locator('.term-tab.has')).toHaveCount(0);
   await unit(page, 'banksia').locator('.term-tab.has').click();
   await expect.poll(() => page.evaluate(() => library.current)).toBe('lib22222');
-  await expect(unit(page, 'banksia').locator('.term-tab[aria-current]')).toHaveText('T1 27');
+  await expect(unit(page, 'banksia').locator('.term-tab[aria-current]')).toHaveText('Term 1 2027');
   // The leader's own programs, as ever
   await expect(page.locator('.dir-group:not(:has(.dir-library)) .dir-item b')).toHaveText([/Cubs Program/]);
 });
 
 test("starting a term: ready to fill in, carried on from the unit's last program, with the term's dates and the group's styling", async ({ page }) => {
   const server = await open(page, { limit: 1 });
-  await unit(page, 'banksia').locator('.term-tab:has-text("T2 27")').click();
+  await unit(page, 'banksia').locator('.term-tab:has-text("Term 2 2027")').click();
   await expect.poll(() => [...server.programs.values()].filter((p) => p.unit === 'banksia').length).toBe(3);
   const made = [...server.programs.values()].find((p) => p.unit === 'banksia' && p.term === 2);
   expect(made).toMatchObject({ owner: 'group:g1', year: 2027 });
@@ -71,9 +71,9 @@ test("starting a term: ready to fill in, carried on from the unit's last program
   expect(made.data.rows.every((r) => !r.activity || r.noMeeting)).toBe(true);   // fresh meeting nights
   expect(made.data.branding.leaders.map((l) => l.name)).toEqual(EXAMPLE.branding.leaders.map((l) => l.name));
   expect(made.data.branding).toMatchObject({ font: 'Lexend', sectionName: 'Banksia Cubs' });
-  await expect(unit(page, 'banksia').locator('.term-tab[aria-current]')).toHaveText('T2 27');
+  await expect(unit(page, 'banksia').locator('.term-tab[aria-current]')).toHaveText('Term 2 2027');
   // A unit with no program yet starts from its section
-  await unit(page, 'mob').locator('.term-tab:has-text("T4 26")').click();
+  await unit(page, 'mob').locator('.term-tab:has-text("Term 4 2026")').click();
   await expect.poll(() => [...server.programs.values()].find((p) => p.unit === 'mob')?.data.branding.section).toBe('joeys');
 });
 
@@ -81,7 +81,7 @@ test('if another leader started the term first, theirs is opened instead', async
   const server = await open(page);
   // Made on another device after this one loaded the list
   server.programs.set('theirs55', inUnit('theirs55', 'wattle', 'Theirs', { ...EXAMPLE.term, term: 2, start: '2027-04-26', end: '2027-07-02' }));
-  await unit(page, 'wattle').locator('.term-tab:has-text("T2 27")').click();
+  await unit(page, 'wattle').locator('.term-tab:has-text("Term 2 2027")').click();
   await expect(page.locator('#toasts')).toContainText('term_taken');   // the API's own words, from the stand-in
   await expect.poll(() => page.evaluate(() => library.current)).toBe('theirs55');
   expect([...server.programs.values()].filter((p) => p.unit === 'wattle' && p.term === 2)).toHaveLength(1);
@@ -152,7 +152,7 @@ test("a leader's own program moves into one of their units, and the owner takes 
   await expect.poll(() => server.programs.get('prog1111').owner).toBe('group:g1');
   expect(server.programs.get('prog1111').unit).toBe('mob');
   await libraryBox(page);
-  await expect(page.locator('.modal-body')).toContainText("This program is in 1st Example's library, for Mob");
+  await expect(page.locator('.modal-body')).toContainText("This program is in 1st Example's programs, for Mob");
   await page.click('.modal-actions button:has-text("Move to my programs")');
   await expect.poll(() => server.programs.get('prog1111').owner).toBe('me');
 });
@@ -206,7 +206,7 @@ test('without the Group plan, terms with no program yet can\'t be started, and t
   await open(page, { groups: [{ ...GROUP, plan: false }] });
   await expect(unit(page, 'mob').locator('.term-tab:not(.more)').first()).toBeDisabled();
   await libraryBox(page);
-  await expect(page.locator('.modal-body')).toContainText("1st Example's library is part of the Group plan");
+  await expect(page.locator('.modal-body')).toContainText("1st Example's programs are part of the Group plan");
 });
 
 test('not in a group: no group in the menu, no move button, and no term tabs', async ({ page }) => {
@@ -244,6 +244,7 @@ test.describe('opening a program file, with a plan', () => {
 
   test("goes only into a unit's term: started for it, with the group's styling, not the file's", async ({ page }, info) => {
     const server = await open(page);
+    await page.click('#btnFile');
     await page.click('#btnImport');
     await page.setInputFiles('#fileJson', otherGroupFile(info.outputDir));
     await expect(page.locator('.modal h2')).toHaveText('Open this program into');
@@ -271,6 +272,7 @@ test.describe('opening a program file, with a plan', () => {
 
   test("into a term that has a program: that program's contents are replaced", async ({ page }, info) => {
     const server = await open(page);
+    await page.click('#btnFile');
     await page.click('#btnImport');
     await page.setInputFiles('#fileJson', otherGroupFile(info.outputDir));
     await page.selectOption('#openInto', 'group:g1|banksia|2027|1');
@@ -297,13 +299,13 @@ test.describe('several groups', () => {
     await expect(page.locator('.appbar .brand-text')).toBeHidden();
     await expect(page).toHaveURL(/\/g\/g1\/$/);
     const lib = page.locator('.dir-group:has(.dir-library)');
-    await expect(lib.locator('.dir-head')).toContainText("1st Example's library");
+    await expect(lib.locator('.dir-head')).toContainText("1st Example's programs");
     // To the other: its library, not the first's; their own programs stay
     await page.click('#groupSwitch .qs-group-btn');
     await expect(page.locator('#groupSwitch .qs-switch-name')).toHaveText(['My programs', '1st Example', '2nd Example', 'Start or join a group']);
     await page.click('#groupSwitch [data-group="g2"]');
     await expect(page).toHaveURL(/\/g\/g2\/$/);
-    await expect(lib.locator('.dir-head')).toContainText("2nd Example's library");
+    await expect(lib.locator('.dir-head')).toContainText("2nd Example's programs");
     await expect(lib.locator('.dir-unit-head')).toHaveText(['Kingfisher Troop']);
     await expect(page.locator('.dir-group:not(:has(.dir-library)) .dir-item b')).toHaveText([/Cubs Program/]);
     await unit(page, 'kingfisher').locator('.term-tab.has').click();
@@ -332,7 +334,7 @@ test.describe('several groups', () => {
     await page.waitForFunction(() => typeof state === 'object');
     await expect(page.locator('#groupSwitch .qs-group-name')).toHaveText('2nd Example');
     await expect(page).toHaveURL(/\/g\/g2\/$/);
-    await expect(page.locator('.dir-group:has(.dir-library) .dir-head')).toContainText("2nd Example's library");
+    await expect(page.locator('.dir-group:has(.dir-library) .dir-head')).toContainText("2nd Example's programs");
   });
 });
 
@@ -349,7 +351,7 @@ test("while the group's programs are on their way, the list says so, and starts 
   await expect(page.locator('#emptyState')).not.toContainText('No program yet');
   go();
   await expect(lib.locator('.dir-lib-loading')).toHaveCount(0);
-  await expect(unit(page, 'banksia').locator('.term-tab.has')).toHaveText(['T1 27']);
+  await expect(unit(page, 'banksia').locator('.term-tab.has')).toHaveText(['Term 1 2027']);
   await expect(unit(page, 'mob').locator('.term-tab:not(.more)').first()).toBeEnabled();
 });
 
@@ -366,7 +368,7 @@ test('opened again, the group it knew is there at once, its libraries and progra
   await expect.poll(() => server.calls.filter((c) => /^GET \/(groups\/g1\/library|programs\?owner=)/.test(c)).length).toBe(3);
   go();
   await expect(lib.locator('.dir-lib-loading')).toHaveCount(0);
-  await expect(unit(page, 'banksia').locator('.term-tab.has')).toHaveText(['T1 27']);
+  await expect(unit(page, 'banksia').locator('.term-tab.has')).toHaveText(['Term 1 2027']);
   // Each asked for once
   expect(server.calls.filter((c) => c === 'GET /programs?owner=group%3Ag1')).toHaveLength(1);
 });

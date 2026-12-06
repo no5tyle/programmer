@@ -43,7 +43,9 @@ function rowMeta(r) {
   if (r.noMeeting) return '';
   const visible = (k) => state.columns.find((c) => c.key === k)?.visible;
   const bits = [];
-  if (r.patrol && visible('patrol')) bits.push(`<span>${patrolHTML(r.patrol)}</span>`);
+  // The patrol's colour on its own reads as nothing: named with its column (Patrol, or the group's own word)
+  const patrolLabel = state.columns.find((c) => c.key === 'patrol')?.label || 'Patrol';
+  if (r.patrol && visible('patrol')) bits.push(`<span><span class="m-lab">${esc(patrolLabel)}</span> ${patrolHTML(r.patrol)}</span>`);
   if (r.leader && visible('leader')) bits.push(`<span>${esc(r.leader)}</span>`);
   if (r.where && visible('where')) bits.push(`<span>${esc(r.where)}</span>`);
   if (r.cost && r.cost !== '-' && visible('cost')) bits.push(`<span>${esc(r.cost)}</span>`);

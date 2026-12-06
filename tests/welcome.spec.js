@@ -325,7 +325,7 @@ test('buttons whose purpose may be unclear have tooltips', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => typeof state === 'object');
   for (const sel of ['#btnGenerate2', '#btnLogo', '#btnLogoClear', '#btnReset', '#btnMobileView', '#btnAddRow', '#btnAddWeek',
-    '#fitStatus', '#zoomSelect', '#btnUndo', '#btnSettings', '#btnDirNew', '#btnImport', '#btnSave', '#btnExport', '#btnHelp',
+    '#fitStatus', '#zoomSelect', '#btnUndo', '#btnSettings', '#btnDirNew', '#btnFile', '#btnExport', '#btnHelp',
     '[data-add="dates"]', '[data-add="notes"]', '[data-add="patrols"]', '[data-add="categories"]', '[data-add="challenges"]']) {
     expect((await page.locator(sel).first().getAttribute('title')) || '', sel).not.toBe('');
   }

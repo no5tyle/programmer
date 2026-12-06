@@ -1139,6 +1139,7 @@ async function openShareBox() {
     return;
   }
   const section = (state.branding.sectionName || 'section').trim();
+  let moreOpen = false;   // after making a new link, the folded part stays open where they were
   for (;;) {
     if (!link) {
       const on = await modal({
@@ -1167,20 +1168,33 @@ async function openShareBox() {
         ? `<p class="share-showing" id="shareShowing">Showing <b>this program</b>${link.chosen ? ', by your choice, until its term ends' : ''}.</p>`
         : `<p class="share-showing" id="shareShowing">Showing <b>${esc(link.showing.name)}</b> now. It moves on to this program ${esc(link.showing.term ? `when Term ${link.showing.term} ends` : 'when that term ends')}, or you can show it now.</p>`)
       : '';
+    // What families need is the two Copy buttons: the addresses themselves, and changing or turning off the link,
+    // are folded away below
+    const buttons = [{ label: 'Turn off the link', value: 'off', inBody: true }, { label: 'Make a new link', value: 'renew', inBody: true },
+      { label: 'Open the page', value: 'open', inBody: true },
+      ...(link.showingThis ? [] : [{ label: 'Show this program now', value: 'show', cls: 'btn-outline' }]),
+      ...(link.changed ? [{ label: 'Done', value: null, cls: 'btn-outline' }, { label: link.published ? 'Publish changes' : 'Publish', value: 'publish', cls: 'btn-primary' }]
+        : [{ label: 'Done', value: null, cls: 'btn-primary' }])];
     const pending = modal({
       title: `A live link for your ${section}`,
       body: `${status}${showing}
-        <label class="share-label" for="shareUrl">The family page</label>
-        <div class="share-link"><input id="shareUrl" type="text" readonly value="${esc(link.url)}"><button class="btn btn-outline btn-sm" type="button" data-copy="shareUrl">Copy</button></div>
-        <label class="share-label" for="shareCal">A calendar that updates itself</label>
-        <div class="share-link"><input id="shareCal" type="text" readonly value="${esc(link.calendarUrl)}"><button class="btn btn-outline btn-sm" type="button" data-copy="shareCal">Copy</button></div>
+        <div class="share-actions">
+          <div class="share-action"><div><b>The family page</b><span>Families open it, or add it to their home screen.</span></div>
+            <span class="share-btns"><button class="btn btn-primary btn-sm" type="button" data-copy="shareUrl">Copy link</button><button class="btn btn-outline btn-sm" type="button" data-i="2">Open</button></span></div>
+          <div class="share-action"><div><b>The family calendar</b><span>Families add it once; it updates itself.</span></div>
+            <span class="share-btns"><button class="btn btn-outline btn-sm" type="button" data-copy="shareCal">Copy calendar link</button></span></div>
+        </div>
         <label class="share-check"><input type="checkbox" id="sharePhones"${link.showPhones ? ' checked' : ''}> Show leaders' phone numbers</label>
-        <p class="hint">One link for all your ${esc(section)} programs: it shows the published term that's on (or next), and moves on by itself when a term ends. Families add the page to their home screen and the calendar once, and keep them. If the link has gone further than you meant, make a new link: the old one stops working.</p>`,
-      buttons: [{ label: 'Turn off', value: 'off', cls: 'btn-text' }, { label: 'Make a new link', value: 'renew', cls: 'btn-outline' },
-        ...(link.showingThis ? [] : [{ label: 'Show this program now', value: 'show', cls: 'btn-outline' }]),
-        { label: 'Open the page', value: 'open', cls: 'btn-outline' },
-        ...(link.changed ? [{ label: link.published ? 'Publish changes' : 'Publish', value: 'publish', cls: 'btn-primary' }, { label: 'Done', value: null, cls: 'btn-outline' }]
-          : [{ label: 'Done', value: null, cls: 'btn-primary' }])],
+        <details class="share-more"${moreOpen ? ' open' : ''}>
+          <summary>The addresses, and changing the link</summary>
+          <label class="share-label" for="shareUrl">The family page</label>
+          <input id="shareUrl" type="text" readonly value="${esc(link.url)}">
+          <label class="share-label" for="shareCal">The calendar</label>
+          <input id="shareCal" type="text" readonly value="${esc(link.calendarUrl)}">
+          <p class="hint">One link for all your ${esc(section)} programs: it shows the published term that's on (or next), and moves on by itself when a term ends. If the link has gone further than you meant, make a new link: the old one stops working.</p>
+          <span class="share-btns"><button class="btn btn-outline btn-sm" type="button" data-i="1">Make a new link</button><button class="btn btn-text btn-sm" type="button" data-i="0">Turn off the link</button></span>
+        </details>`,
+      buttons,
     });
     const box = $('#modal .modal');
     box.querySelectorAll('[data-copy]').forEach((b) => {
@@ -1188,8 +1202,9 @@ async function openShareBox() {
         e.stopPropagation();
         const input = $(`#${b.dataset.copy}`);
         try { await navigator.clipboard.writeText(input.value); } catch { input.select(); document.execCommand?.('copy'); }
+        const was = b.textContent;
         b.textContent = 'Copied';
-        setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+        setTimeout(() => { b.textContent = was; }, 1500);
       };
     });
     $('#sharePhones').onchange = async (e) => {
@@ -1215,6 +1230,7 @@ async function openShareBox() {
       continue;
     }
     if (choice === 'renew') {
+      moreOpen = true;
       const sure = await modal({
         title: 'Make a new link?',
         body: `<p>The current link for your ${esc(section)} programs, and the calendar families added with it, stop working straight away. Share the new one with families.</p>
@@ -1233,7 +1249,7 @@ async function openShareBox() {
       const sure = await modal({
         title: 'Turn the link off?',
         body: '<p>The page and the calendar stop working for families. You can turn on a new link later.</p>',
-        buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' }, { label: 'Turn off', value: 'yes', cls: 'btn-primary' }],
+        buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' }, { label: 'Turn it off', value: 'yes', cls: 'btn-primary' }],
       });
       if (!sure) continue;
       const off = await tryApi('DELETE', `/programs/${id}/share`);
@@ -1326,7 +1342,7 @@ document.addEventListener('qs-group-change', (e) => { void changeGroup(e.detail.
 const groupFor = (owner) => myGroups().find((g) => owner === `group:${g.id}`) || null;
 const managesGroup = (g) => !!g && (g.role === 'owner' || g.role === 'admin');
 /** "1st Example's library", for a library program's owner. */
-const libraryName = (owner) => `${groupFor(owner)?.name || 'The group'}'s library`;
+const libraryName = (owner) => `${groupFor(owner)?.name || 'The group'}'s programs`;
 
 /**
  * Each group's library, from the group site's Programs page: { plan, canManage, units: [{ id, name, section }], styling }.
@@ -1460,7 +1476,7 @@ function placesForPrograms() {
   for (const g of myGroups().filter((x) => x.plan)) {
     const units = myUnitsOf(g.id);
     if (units.length) for (const u of units) places.push({ value: `group:${g.id}|${u.id}`, label: `${g.name} · ${u.name}` });
-    else if (!unitsOf(g.id).length && (libraries.get(g.id)?.myUnits ?? 'all') === 'all') places.push({ value: `group:${g.id}|`, label: `${g.name}'s library` });
+    else if (!unitsOf(g.id).length && (libraries.get(g.id)?.myUnits ?? 'all') === 'all') places.push({ value: `group:${g.id}|`, label: `${g.name}'s programs` });
   }
   return places;
 }
@@ -1500,21 +1516,21 @@ function takenFor(place, id) {
 
 /** The Group library box: where the open program is kept, moving it into a unit of a group's library, or out. */
 async function openLibraryBox() {
-  if (!signedIn()) { await programInAccount("A group's library"); return; }
+  if (!signedIn()) { await programInAccount("Sharing with your group"); return; }
   await loadMe().catch(() => null);
   const groups = myGroups();
   const site = `<a href="${GROUP_SITE_URL}#/programs" target="_blank" rel="noopener">group site</a>`;
   if (!groups.length) {
     const go = await modal({
-      title: "A group's library",
-      body: `<p>With the <b>Group plan</b>, a Scout group keeps its programs in a library every leader can open and change, under its units, so they stay with the group when a leader moves on. Every program has the group's styling.</p>
+      title: "Share programs with your group",
+      body: `<p>With the <b>Group plan</b>, a Scout group keeps its programs together, under its units, where every leader can open and change them, so they stay with the group when a leader moves on. Every program has the group's styling.</p>
         <p class="hint">You're not in a group yet. A group is set up, and leaders invited, on the group site.</p>`,
       buttons: [{ label: 'Close', value: null, cls: 'btn-text' }, { label: 'Open the group site', value: 'go', cls: 'btn-primary' }],
     });
     if (go) window.open(GROUP_SITE_URL, '_blank', 'noopener');
     return;
   }
-  const id = await programInAccount("A group's library");
+  const id = await programInAccount("Sharing with your group");
   if (!id) return;
   await loadLibraries().catch(() => null);
   const item = libItem(id);
@@ -1524,21 +1540,21 @@ async function openLibraryBox() {
   if (here) {
     const unit = unitsOf(here.id).find((u) => u.id === state.unit);
     body = `<p>This program is in <b>${esc(libraryName(item.owner))}</b>${unit ? `, for <b>${esc(unit.name)}</b>` : ''}. Every leader in ${esc(here.name)} can open and change it, and it stays with the group when a leader moves on. Its styling is the group's, set on the ${site}.</p>
-      ${here.plan ? '' : `<p class="hint">${esc(here.name)} doesn't have the Group plan now, so the library's programs can be opened and printed, but not changed.</p>`}`;
+      ${here.plan ? '' : `<p class="hint">${esc(here.name)} doesn't have the Group plan now, so the group's programs can be opened and printed, but not changed.</p>`}`;
     if (managesGroup(here)) buttons.push({ label: 'Move to my programs', value: 'out', cls: 'btn-outline' });
   } else {
     const places = placesForPrograms().filter((p) => p.value !== 'me');
     // Each unit keeps one program a term: one already there for this term is said so (moving there replaces it)
     const termWords = state.term?.term && state.term?.year ? `Term ${state.term.term} ${state.term.year}` : '';
     const label = (p) => { const t = takenFor(p.value, id); return t ? `${p.label}: already has ${termWords}` : p.label; };
-    body = `<p>This program is <b>yours</b>. Moving it to a group's library lets every leader in the group open and change it, and it stays with the group if you move on. It takes the group's styling, and no longer counts towards your own programs.</p>
+    body = `<p>This program is <b>yours</b>. Moving it to your group lets every leader in the group open and change it, and it stays with the group if you move on. It takes the group's styling, and no longer counts towards your own programs.</p>
       ${places.length ? `<label class="field"><span>Move it to</span><select id="moveTo"><option value="" selected disabled>Choose a unit…</option>${places.map((p) => `<option value="${esc(p.value)}"${takenFor(p.value, id) ? ' class="taken"' : ''}>${esc(label(p))}</option>`).join('')}</select></label>
         ${termWords && places.some((p) => takenFor(p.value, id)) ? `<p class="hint">A unit marked <i>already has ${esc(termWords)}</i> keeps one program a term: moving there replaces it (you're asked first).</p>` : ''}` : ''}
-      ${groups.filter((g) => !g.plan).map((g) => `<p class="hint">${esc(g.name)}'s library is part of the Group plan, which the group's owner starts on the ${site}.</p>`).join('')}
+      ${groups.filter((g) => !g.plan).map((g) => `<p class="hint">${esc(g.name)}'s programs are part of the Group plan, which the group's owner starts on the ${site}.</p>`).join('')}
       ${groups.some((g) => g.plan && !unitsOf(g.id).length) ? `<p class="hint">The group's units, such as two Cubs packs, are set on the ${site}'s Programs page.</p>` : ''}`;
     if (places.length) buttons.push({ label: 'Move', value: 'in', cls: 'btn-primary' });
   }
-  const choice = await modal({ title: "The group's library", body, buttons });
+  const choice = await modal({ title: "Who can use this program", body, buttons });
   if (choice === 'in') {
     const place = $('#moveTo')?.value;
     if (!place) { toast('Choose the unit to move it to.', 'error'); return openLibraryBox(); }
@@ -1621,7 +1637,8 @@ function libraryTermsHTML(g, items, itemHTML) {
   const owner = g.id === 'me' ? 'me' : `group:${g.id}`;
   const units = myUnitsOf(g.id);
   const { shown } = termTabs(regionOf(g.id));
-  const label = (t) => `T${t.term} ${String(t.year).slice(2)}`;
+  // Plain words: "Term 1", with its year under it
+  const label = (t) => `<span>Term ${t.term}</span> <small>${t.year}</small>`;
   const tab = (u, t) => {
     const p = programFor(owner, u.id, t.year, t.term);
     const open = p && p.id === library.current;
@@ -1646,7 +1663,10 @@ function libraryTermsHTML(g, items, itemHTML) {
   // The group's calendar: every unit's term on one page (js/calendar.js)
   const calendar = typeof calendarEntryHTML === 'function' ? calendarEntryHTML(g) : '';
   return calendar + loadingLine + unitHTML + (others.length ? `<div class="dir-unit"><div class="dir-unit-head">${units.length ? 'Other programs' : ''}</div>${others.map(itemHTML).join('')}</div>` : '')
-    + (units.length || pending ? '' : `<p class="dir-empty">${esc(g.name)}'s units are set on the group site.</p>`);
+    + (units.length || pending ? '' : `<p class="dir-empty">${esc(g.name)}'s units are set on the group site.</p>`)
+    // What a dashed term means, once, where there is one to start
+    + (units.length && g.role !== 'council' && g.plan && units.some((u) => shown.some((t) => !programFor(owner, u.id, t.year, t.term)))
+      ? '<p class="dir-hint">A dashed term has no program yet: choose it to start one.</p>' : '');
 }
 
 /** More, for a unit: its earlier terms' programs (kept as they were) and the terms after the four shown. */
@@ -1768,7 +1788,7 @@ async function openProgramFile(raw) {
   const first = preferred || options[0][1][0].value;
   const choice = await modal({
     title: 'Open this program into',
-    body: `<p>Choose the unit and term it's for. That term's program takes its activities, and keeps its own unit and term${myGroups().some((g) => g.plan) ? ", and in a group's library, the group's styling" : ''}.</p>
+    body: `<p>Choose the unit and term it's for. That term's program takes its activities, and keeps its own unit and term${myGroups().some((g) => g.plan) ? ", and for a group's program, the group's styling" : ''}.</p>
       <label class="field"><span>Open it into</span><select id="openInto">${options.map(([label, opts]) => `<optgroup label="${esc(label)}">${opts.map((o) => `<option value="${esc(o.value)}"${o.value === first ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <p class="hint">From another term, its activities go onto that term's meeting nights, in order.</p>`,
     buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' }, { label: 'Open', value: 'open', cls: 'btn-primary' }],
@@ -1887,8 +1907,8 @@ async function openUnitsBox() {
 function groupOnlyBox() {
   const g = myGroups().find((x) => x.plan);
   return modal({
-    title: "Your programs are in your group's library",
-    body: `<p>${esc(g?.name || 'Your group')}'s Group plan covers your programs: they're in its library, under your units there, with a program ready for every term on the left.</p>
+    title: "Your programs are with your group",
+    body: `<p>${esc(g?.name || 'Your group')}'s Group plan covers your programs: they're with the group, under your units there, with a program ready for every term on the left.</p>
       <p class="hint">Programs of your own are kept as they were, to open, print or export. Move one into one of your units in the group to carry on with it.</p>`,
     buttons: [{ label: 'OK', value: null, cls: 'btn-primary' }],
   });

@@ -62,6 +62,7 @@ test.describe('signed out', () => {
     expect(await page.evaluate((id) => localStorage.getItem(`scoutProgramBuilder.program.${id}`), first)).toBeNull();
 
     // Opening a file replaces it too, after asking, and Save file is offered first
+    await page.click('#btnFile');
     await page.click('#btnImport');
     await page.setInputFiles('#fileJson', exampleFile);
     await expect(page.locator('.modal h2')).toHaveText('Replace your program?');
@@ -344,6 +345,7 @@ test.describe('signed in', () => {
     await expect(page.locator('.modal h2')).toHaveText('A free account keeps 3 programs');
     await page.click('.modal button:has-text("Not now")');
     // Opening a file doesn't add one: it can only replace the program that's open
+    await page.click('#btnFile');
     await page.click('#btnImport');
     await page.setInputFiles('#fileJson', exampleFile);
     await expect(page.locator('.modal h2')).toHaveText('Replace your program?');
@@ -597,6 +599,7 @@ test.describe("Premium's history and live link", () => {
     await expect(page.locator('#shareCal')).toHaveValue('webcal://api.qstored.org/p/abcdefghijklmnopqrstuvwx.ics');
     await page.click('[data-copy="shareUrl"]');
     await expect(page.locator('[data-copy="shareUrl"]')).toHaveText('Copied');
+    await page.click('.share-more > summary');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://api.qstored.org/p/abcdefghijklmnopqrstuvwx');
 
     await page.check('#sharePhones');
@@ -608,15 +611,15 @@ test.describe("Premium's history and live link", () => {
     await page.click('.modal .btn-primary:has-text("Make a new link")');
     await expect(page.locator('#shareUrl')).toHaveValue(/renewed/);
     expect(server.renewals.at(-1)).toEqual({ cutOff: false });
-    // Renewing again, this time taking it off families' combined pages too
+    // Renewing again, this time taking it off families' combined pages too (the link's settings are still open)
     await page.click('.modal button:has-text("Make a new link")');
     await page.check('#renewCutOff');
     await page.click('.modal .btn-primary:has-text("Make a new link")');
     await expect(page.locator('#shareUrl')).toHaveValue(/renewedrenewed/);
     expect(server.renewals.at(-1)).toEqual({ cutOff: true });
 
-    await page.click('.modal button:has-text("Turn off")');
-    await page.click('.modal .btn-primary:has-text("Turn off")');
+    await page.click('.modal button:has-text("Turn off the link")');
+    await page.click('.modal .btn-primary:has-text("Turn it off")');
     await expect(page.locator('.toast', { hasText: 'The link is off' })).toBeVisible();
     expect(server.links.has('cubs')).toBe(false);
   });

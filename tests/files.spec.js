@@ -8,7 +8,7 @@ async function save(page, kind) {
   if (kind === 'json') {
     // Without a Save as box (as in Safari and Firefox), Save file downloads
     await page.evaluate(() => { window.showSaveFilePicker = undefined; });
-    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.click('#btnSave')]);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.click('#btnFile').then(() => page.click('#btnSave'))]);
     return dl;
   }
   await page.click('#btnExport');
@@ -36,6 +36,7 @@ test.describe('files', () => {
     await dl.saveAs(file);
     expect(fs.readFileSync(file, 'utf8').charCodeAt(0)).toBe(0xfeff);
     await page.evaluate(() => { state.rows = []; renderAll(); });
+    await page.click('#btnFile');
     await page.click('#btnImport');
     await page.setInputFiles('#fileJson', file);
     await page.click('.modal [data-i="2"]');
@@ -45,6 +46,7 @@ test.describe('files', () => {
   test("an older spreadsheet's Red text column becomes formatting", async ({ page }, info) => {
     const file = info.outputPath('old.csv');
     fs.writeFileSync(file, 'Date,Time,Activity,Red text\r\n13/10/2026,18:15-19:45,Knots,"Time, Activity"\r\n');
+    await page.click('#btnFile');
     await page.click('#btnImport');
     await page.setInputFiles('#fileJson', file);
     await page.click('.modal [data-i="2"]');
@@ -55,6 +57,7 @@ test.describe('files', () => {
   test('a spreadsheet as Excel saves it opens correctly', async ({ page }, info) => {
     const file = info.outputPath('excel.csv');
     fs.writeFileSync(file, 'Date,Start / Finish Time,Activity,Challenge Area,No meeting\r\n13/10/2026,18:15-19:45,Knots,creative,\r\nSat or Sun 7 or 8 Nov,TBC,First Aid,,\r\n3/11/2026,,No Cubs - Cup Day,,yes\r\n');
+    await page.click('#btnFile');
     await page.click('#btnImport');
     await page.setInputFiles('#fileJson', file);
     await page.click('.modal [data-i="2"]');
@@ -137,6 +140,7 @@ test.describe('files', () => {
   });
 
   test('the README example opens and fits one page', async ({ page }) => {
+    await page.click('#btnFile');
     await page.click('#btnImport');
     await page.setInputFiles('#fileJson', require('path').join(__dirname, '..', 'examples', 'example-program.json'));
     // The empty program already fits one page, so wait for the imported one before checking
@@ -163,11 +167,12 @@ test.describe('files', () => {
   });
 });
 
-test('Export holds print, PDF, spreadsheet and calendar; Save file saves the program', async ({ page }) => {
+test('Share holds print, PDF, calendar and spreadsheet; File, Save file saves the program', async ({ page }) => {
   const errors = await openApp(page);
   await expect(page.locator('#btnCalendar, #btnPrint')).toHaveCount(0);
   await page.click('#btnExport');
-  await expect(page.locator('#popover [data-export]')).toHaveText(['Print', 'Save as PDF', 'Activities spreadsheet', 'Calendar for families']);
+  await expect(page.locator('#popover [data-export]')).toHaveText(['Print', 'Save as PDF', 'Calendar for families', 'Activities spreadsheet']);
+  await expect(page.locator('#btnExport')).toHaveText('Share');
   // Pressed again: closes
   await page.click('#btnExport');
   await expect(page.locator('#popover')).toBeHidden();
@@ -184,7 +189,7 @@ test('Export holds print, PDF, spreadsheet and calendar; Save file saves the pro
       createWritable: async () => ({ write: async (t) => { window.saved = { opts, text: t }; }, close: async () => {} }),
     });
   });
-  await page.click('#btnSave');
+  await page.click('#btnFile').then(() => page.click('#btnSave'));
   await expect.poll(() => page.evaluate(() => window.saved?.opts.suggestedName)).toBe('Cubs Program - Term 4 2026.json');
   expect(await page.evaluate(() => JSON.parse(window.saved.text).term.term)).toBe(4);
   await expect(page.locator('.toast').last()).toHaveText('Saved as My program.json.');
@@ -192,12 +197,12 @@ test('Export holds print, PDF, spreadsheet and calendar; Save file saves the pro
   let downloads = 0;
   page.on('download', () => { downloads++; });
   await page.evaluate(() => { window.showSaveFilePicker = async () => { throw new DOMException('closed', 'AbortError'); }; });
-  await page.click('#btnSave');
+  await page.click('#btnFile').then(() => page.click('#btnSave'));
   await page.waitForTimeout(500);
   expect(downloads).toBe(0);
   // Without one, it downloads
   await page.evaluate(() => { window.showSaveFilePicker = undefined; });
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnSave')]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnFile').then(() => page.click('#btnSave'))]);
   expect(dl.suggestedFilename()).toMatch(/\.json$/);
   expect(errors).toEqual([]);
 });

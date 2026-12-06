@@ -328,6 +328,8 @@ textarea.bound-textarea:focus { outline: none; border-color: var(--primary); box
 }
 .row-handle:hover { color: var(--primary); background: var(--surface); box-shadow: 0 0 0 2px var(--primary); }
 .row-handle svg { fill: currentColor; stroke: none; width: 14px; height: 14px; }
+/* A finger needs a bigger target than a mouse */
+@media (pointer: coarse) { .row-handle { width: 30px; height: 38px; } .row-handle svg { width: 18px; height: 18px; } }
 
 /* Popover & menus: rounded panels, as iOS menus are */
 .popover {
@@ -342,6 +344,9 @@ textarea.bound-textarea:focus { outline: none; border-color: var(--primary); box
 }
 .pop-title { font-weight: 700; font-size: 14px; }
 .pop-sub { font-weight: 500; color: var(--muted); margin-left: 4px; }
+/* Share: changes families can't see yet, with Publish changes beside */
+.share-pending { margin: 0; padding: 10px; border-radius: var(--radius, 10px); background: color-mix(in srgb, var(--warning) 16%, transparent); font-size: 13px; line-height: 1.4; }
+.share-pending .btn { margin-top: 8px; width: 100%; }
 .popover:has(.days) { max-width: 340px; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .day {
@@ -923,6 +928,17 @@ body.mobile .prog .col-grip { display: none; }
 .history-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .share-label { display: block; margin: 10px 0 4px; font-weight: 600; color: var(--text); font-size: 13px; }
 .share-link { display: flex; gap: 6px; }
+/* The live link: what families need first, as two rows with their buttons; the rest folded away */
+.share-actions { display: grid; gap: 8px; margin: 10px 0 4px; }
+.share-action { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--fill, rgba(118,118,128,.08)); }
+.share-action b { display: block; color: var(--text); }
+.share-action span:not(.share-btns) { display: block; font-size: 13px; color: var(--muted); }
+.share-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.share-more { margin-top: 6px; }
+.share-more > summary { cursor: pointer; color: var(--primary); font-size: 14px; }
+.share-more input { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--fill, transparent); color: var(--text); }
+.share-more .share-btns { justify-content: flex-start; margin-top: 8px; }
+@media (max-width: 520px) { .share-action { flex-direction: column; align-items: stretch; } .share-btns { justify-content: stretch; } .share-btns .btn { flex: 1; } }
 .share-link input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--fill, transparent); color: var(--text); }
 .hint-inline { color: var(--faint); }
 .share-status { margin: 0 0 8px; color: var(--text); }
@@ -957,6 +973,9 @@ body.mobile .prog .col-grip { display: none; }
 .term-tab { display: inline-flex; align-items: center; gap: 3px; border: 1px dashed var(--line, rgba(60,60,67,.3)); border-radius: 999px; background: transparent;
   justify-content: center; min-width: 0; padding: 3px 4px; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; overflow: hidden; }
 .term-tab.more { padding: 3px 8px; }
+.term-tab:not(.more) { flex-direction: column; gap: 0; line-height: 1.15; padding: 4px 2px; border-radius: 10px; }
+.term-tab small { font-size: 10.5px; font-weight: 500; opacity: .8; }
+.dir-hint { margin: 0 8px 10px 14px; font-size: 12px; color: var(--muted); }
 .term-tab.has { border-style: solid; background: var(--surface, #fff); color: var(--ink, inherit); }
 .term-tab[aria-current] { background: var(--tint, #0071e3); border-color: var(--tint, #0071e3); color: #fff; }
 .term-tab.more { border-style: solid; }
@@ -1092,3 +1111,7 @@ body.council #sidebar > details.card:not(.council-ok), body.council #moreSetting
 body.council [data-export="live"], body.council [data-kind="live"] { display: none !important; }
 body.council #sidebar > details.council-ok { order: -1; }
 body.council .m-notes { display: none !important; }
+
+/* Settings: options set once, folded under the term's own (How dates and times show) */
+.more-opts { margin-top: 12px; }
+.more-opts > summary { cursor: pointer; color: var(--primary); font-size: 14px; margin-bottom: 8px; }

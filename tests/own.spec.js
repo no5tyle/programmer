@@ -64,9 +64,9 @@ test.describe('with an Individual plan: your own units', () => {
     const own = page.locator('.dir-group:has(.dir-own)');
     await expect(own.locator('.dir-head')).toContainText('Your units');
     await expect(own.locator('.dir-unit-head')).toHaveText(['Cubs']);
-    await expect(own.locator('.term-tab.has')).toHaveText(['T1 27']);
+    await expect(own.locator('.term-tab.has')).toHaveText(['Term 1 2027']);
     // Starting a term of your own
-    await own.locator('.term-tab:has-text("T2 27")').click();
+    await own.locator('.term-tab:has-text("Term 2 2027")').click();
     await expect.poll(() => [...server.programs.values()].filter((p) => p.unit === 'mycubs').length).toBe(2);
     const made = [...server.programs.values()].find((p) => p.unit === 'mycubs' && p.term === 2);
     expect(made).toMatchObject({ owner: 'me', year: 2027 });
@@ -98,7 +98,7 @@ test.describe("with only a group's Group plan", () => {
       s.libraries.set('g1', { units: [{ id: 'banksia', name: 'Banksia Cubs', section: 'cubs' }], styling: null, region: 'SA', myUnits: ['banksia'] });
     });
     await expect.poll(() => page.evaluate(() => library.current)).toBe('prog1111');
-    await expect(page.locator('#readOnlyNote')).toContainText("Your group's Group plan covers your programs in its library");
+    await expect(page.locator('#readOnlyNote')).toContainText("Your group's Group plan covers your programs with the group");
     await expect(page.locator('.dir-head').first()).toContainText('read only');
     await expect(page.locator('#btnDirNew')).toBeHidden();
     const puts = server.called('PUT').length;
@@ -113,7 +113,7 @@ test.describe("with only a group's Group plan", () => {
       s.mode = 'group';
       s.libraries.set('g1', { units: [{ id: 'banksia', name: 'Banksia Cubs', section: 'cubs' }], styling: null, region: 'SA', myUnits: ['banksia'] });
     });
-    await page.locator('.dir-unit[data-unit="banksia"] .term-tab:has-text("T1 27")').click();
+    await page.locator('.dir-unit[data-unit="banksia"] .term-tab:has-text("Term 1 2027")').click();
     await expect.poll(() => page.evaluate(() => libItem(library.current)?.owner)).toBe('group:g1');
     await expect(page.locator('#readOnlyNote')).toBeHidden();
     await expect.poll(() => [...server.programs.values()].map((p) => [p.owner, p.unit])).toEqual([['group:g1', 'banksia']]);

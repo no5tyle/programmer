@@ -176,7 +176,7 @@ async function fonts(page) {
     await shot(page, 'publish-bar', { clip: { x: 0, y: 0, width: 1440, height: 64 } });
     await page.click('#btnExport');
     await page.click('[data-export="live"]');
-    await page.waitForSelector('#shareUrl');
+    await page.waitForSelector('.share-actions');
     await shot(page, 'share');
     await page.click('.modal button:has-text("Done")');
 
@@ -191,7 +191,7 @@ async function fonts(page) {
 
     // The group's library: moving this program into one of the group's units
     await page.click('#btnDirMove');
-    await page.waitForSelector('.modal h2:has-text("library")');
+    await page.waitForSelector('.modal h2:has-text("Who can use this program")');
     await shot(page, 'library');
     await page.keyboard.press('Escape');
 
