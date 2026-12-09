@@ -33,6 +33,8 @@ function openWelcome() {
   back.innerHTML = '<div class="wz" role="dialog" aria-modal="true" aria-labelledby="wzTitle"></div>';
   document.body.appendChild(back);
   const box = back.firstElementChild;
+  // "Invited to a group? Sign in": back signed in, they're asked to join it (js/account.js: checkInvites), not this
+  box.addEventListener('click', (e) => { if (e.target.closest('[data-wz-signin]') && typeof openSignIn === 'function') openSignIn(); });
 
   const steps = [
     {
@@ -40,7 +42,10 @@ function openWelcome() {
       body: () => `
         <p>Make a one-page term program to share with your section's families. First, four quick questions so it's set up for you.</p>
         <p class="hint">${accountsOn()
-          ? 'Your program saves on this device as you go. Sign in (top right) to keep it in your account and open it on any device.'
+          ? (typeof signedIn === 'function' && signedIn()
+            ? 'Your program saves to your account as you go, so you can open it on any device.'
+            : `Your program saves on this device as you go. Sign in (top right) to keep it in your account and open it on any device.</p>
+            <p class="hint wz-invited"><strong>Invited to a group?</strong> <button type="button" class="btn-link" data-wz-signin>Sign in</button> with the email you were invited at, and you'll join it and its programs.`)
           : 'Your programs are saved in this browser only. To keep a copy or use another device, save a file (File, then Save file on a computer; Share, then Full program file on a phone).'}</p>
         <label class="field"><span>Your Scout Group's name</span>
           <input type="text" id="wzGroup" value="${esc(draft.groupName)}" placeholder="e.g. 1st Example Scout Group"></label>`,
@@ -485,7 +490,8 @@ function initWelcome() {
   if (typeof signedIn === 'function' && accountsOn() && signedIn()) {
     accountReady.catch(() => {}).then(() => {
       if (accountHasPrograms()) setWelcomeState('done');
-      else if (welcomeState() === 'pending') openWelcome();
+      // Invited to a group but not joined yet ("Not now"): the empty page offers it, rather than starting alone
+      else if (welcomeState() === 'pending' && !(typeof invitesWaiting !== 'undefined' && invitesWaiting.length)) openWelcome();
     });
     return;
   }

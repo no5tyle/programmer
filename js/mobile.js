@@ -700,6 +700,7 @@ function initMobile() {
       if (empty.dataset.empty === 'units') openUnitsBox();
       if (empty.dataset.empty === 'open') importJson();
       if (empty.dataset.empty === 'signin') openSignIn();
+      if (empty.dataset.empty === 'join' && invitesWaiting[0]) askToJoin(invitesWaiting[0]);
       return;
     }
     const week = e.target.closest('[data-week]');

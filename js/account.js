@@ -1968,6 +1968,8 @@ function accountInit() {
     location.replace(to.toString());
   } else if (signedIn() && (shared === 'in' || (library.owner && library.owner !== session.uid))) accountReady = afterSignIn();
   else if (signedIn()) accountReady = catchUp();
+  // Invited to a group and not in it yet: asked to join, before the setup wizard is thought of (js/welcome.js)
+  if (signedIn()) accountReady = accountReady.catch(() => {}).then(() => checkInvites());
   // A program in the address (?program=, as the Ready for a leader email links to): opened once the account's in
   const askedFor = params.get('program');
   if (askedFor) {
@@ -1975,6 +1977,97 @@ function accountInit() {
     const q = params.toString();
     history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash);
     accountReady.then(() => { if (libItem(askedFor) && library.current !== askedFor) openProgram(askedFor); }).catch(() => {});
+  }
+}
+
+/* ---------------------------------------------------------------- invites to a group */
+
+/*
+ * Someone invited to a group (on the group site, by the email they sign in with) is asked to join it here too, so a
+ * new leader sent straight to the Program Builder finds their group's programs rather than an empty start. "Not now"
+ * leaves it for this visit; the empty page keeps offering it. Declining is on the group site.
+ */
+let invitesWaiting = [];   // GET /invites: those made out to their email, for groups they aren't in yet
+const INVITES_ASKED_KEY = 'qstored.program.invitesAsked';   // sessionStorage: invite ids already asked about
+
+/** Looks for invites made out to them; asks about the first one not asked about this visit. */
+async function checkInvites({ ask = true } = {}) {
+  if (!signedIn()) return;
+  let r = null;
+  try { r = await api('GET', '/invites'); } catch { return; }   // offline: next time
+  invitesWaiting = r?.ok && Array.isArray(r.json?.invites) ? r.json.invites : [];
+  renderDirectory();   // the programs list offers them
+  if (!library.current) renderAll();   // and the empty page
+  if (!ask) return;
+  let asked = [];
+  try { asked = JSON.parse(sessionStorage.getItem(INVITES_ASKED_KEY) || '[]'); } catch { /* none */ }
+  const next = invitesWaiting.find((i) => !asked.includes(i.id));
+  if (!next) return;
+  try { sessionStorage.setItem(INVITES_ASKED_KEY, JSON.stringify([...asked, next.id])); } catch { /* this visit only */ }
+  await askToJoin(next);
+}
+
+/** "Banksia Cubs", "Banksia Cubs and Mob": the units an invite is for, or '' for all of them. */
+function inviteUnits(i) {
+  const names = Array.isArray(i.units) ? i.units.map((u) => u.name).filter(Boolean) : [];
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '';
+}
+
+/** Asks them to join the group an invite is for (with their name, if the account has none yet), and joins it. */
+async function askToJoin(i) {
+  const group = i.group?.name || 'your group';
+  const units = inviteUnits(i);
+  const who = i.invitedBy ? `<strong>${esc(i.invitedBy)}</strong> has invited you` : "You've been invited";
+  const what = i.role === 'council'
+    ? `to its Unit Council, to help plan ${units ? `${esc(units)}'s` : "your unit's"} program`
+    : units ? `to plan ${esc(units)}'s programs` : "to plan its units' programs";
+  let name = me?.user?.name || i.note || '';
+  const needName = !me?.user?.name;
+  for (;;) {
+    const asking = modal({
+      title: `Join ${group}?`,
+      body: `<p>${who} to join <strong>${esc(group)}</strong> ${what}.</p>
+        <p>Its leaders keep their programs together here: one for each unit and term, in the group's colours.</p>
+        ${needName ? `<label class="field join-name"><span>Your name</span><input type="text" id="joinName" maxlength="80" autocomplete="name" placeholder="Akela" value="${esc(name)}"></label>
+        <p class="hint">What the group's leaders see you as.</p>` : ''}`,
+      buttons: [{ label: 'Not now', value: false, cls: 'btn-text' }, { label: `Join ${group}`, value: true, cls: 'btn-primary' }],
+    });
+    const input = $('#joinName');
+    if (input) input.oninput = () => { name = input.value.trim(); };
+    if (!(await asking)) return false;
+    if (name.trim()) break;
+    toast('Enter your name: the group sees you by it.', 'error');
+  }
+  try {
+    if (needName) {
+      const r = await api('PATCH', '/me', { body: { name: name.trim() } });
+      if (r.ok && me?.user) me.user = { ...me.user, ...r.json.user };
+    }
+    const r = await api('POST', `/invites/${encodeURIComponent(i.id)}/accept`);
+    if (!r.ok) {
+      toast(errorText(r), 'error');
+      await checkInvites({ ask: false });
+      return false;
+    }
+    invitesWaiting = invitesWaiting.filter((x) => x.id !== i.id);
+    // The empty program started for them before they joined isn't theirs to keep: the group's programs are
+    if (library.current && unsavedHere()) save();
+    for (const x of library.items.filter((l) => (!l.owner || l.owner === 'me') && isBlankProgram(readJSON(programKey(l.id))))) {
+      try { localStorage.removeItem(programKey(x.id)); } catch { /* ignore */ }
+      library.items = library.items.filter((l) => l !== x);
+      accountDeleted(x);
+      if (library.current === x.id) library.current = null;
+    }
+    saveLibrary();
+    renderDirectory();
+    await loadMe();
+    await changeGroup(r.json.id);
+    const joined = allGroups().find((g) => g.id === r.json.id);
+    toast(joined?.plan ? `You're in ${joined.name}. Choose a term in the programs list to open or start its program.` : `You're in ${joined?.name || group}.`);
+    return true;
+  } catch (err) {
+    toast(err.message || 'Something went wrong. Please try again.', 'error');
+    return false;
   }
 }
 

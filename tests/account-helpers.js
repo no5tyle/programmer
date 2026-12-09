@@ -84,6 +84,9 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
     otherLeaves(id, tab = 'baloosTab1') {
       server.here.set(id, (server.here.get(id) || []).filter((x) => x.tab !== tab));
     },
+    // Invites made out to their email, to groups they aren't in yet: { id, group: { id, name }, role, units, invitedBy, note }
+    // (joining one puts them in its group, with the Group plan)
+    invites: [],
     // How their own programs work (one, units, group), and their own units with an Individual plan
     mode: 'one', own: { units: [], region: null },
     live() { return [...this.programs.values()].filter((p) => !p.deletedAt && (p.owner || 'me') === 'me'); },
@@ -212,6 +215,18 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
       return json(route, 200, { user: { id: SESSION.uid, email: SESSION.email, name: server.name } });
     }
     if (path === '/me' && method === 'DELETE') { server.deleted = true; server.programs.clear(); return route.fulfill({ status: 204, headers: CORS }); }
+    if (path === '/invites' && method === 'GET') return json(route, 200, { invites: server.invites });
+    const inviteAt = /^\/invites\/([^/]+)(\/accept)?$/.exec(path);
+    if (inviteAt) {
+      const i = server.invites.find((x) => x.id === inviteAt[1]);
+      if (!i) return error(route, 410, 'invite_expired');
+      server.invites = server.invites.filter((x) => x !== i);
+      if (method === 'DELETE') return route.fulfill({ status: 204, headers: CORS });
+      const units = Array.isArray(i.units) ? i.units.map((u) => u.id) : 'all';
+      server.groups.push({ id: i.group.id, name: i.group.name, role: i.role, gearRole: 'leader', plan: true, units });
+      server.mode = 'group';
+      return json(route, 200, { id: i.group.id, name: i.group.name, role: i.role });
+    }
     if (path === '/me/export') return route.fulfill({ status: 200, headers: CORS, contentType: 'application/zip', body: Buffer.from('PK-test') });
 
     if (path === '/programs' && method === 'GET') {

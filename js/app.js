@@ -581,6 +581,12 @@ function renderDirectory() {
     : '<p class="dir-empty">No programs yet.</p>');
   // What a dashed term means: said once, under the first units that have one
   box.querySelectorAll('.dir-hint').forEach((el, i) => { if (i) el.remove(); });
+  // Invited to a group, and not joined yet: offered here too, after "Not now" (js/account.js: askToJoin)
+  const invite = account && typeof invitesWaiting !== 'undefined' ? invitesWaiting[0] : null;
+  if (invite) {
+    box.insertAdjacentHTML('afterbegin', `<div class="dir-signin dir-invite"><span><strong>${esc(invite.group?.name || 'A group')}</strong> has invited you to join it and plan its programs.</span>
+      <button class="btn btn-primary btn-sm" type="button" data-dir-join>Join ${esc(invite.group?.name || 'the group')}</button></div>`);
+  }
   if (accountsOn() && !account) {
     box.insertAdjacentHTML('beforeend', `<div class="dir-signin"><span>Sign in to save your program to your account, and open it on any device.</span>
       <button class="btn btn-outline btn-sm" type="button" data-dir-signin>Sign in</button></div>`);
@@ -607,6 +613,13 @@ function emptyStateHTML() {
       <p>${has ? 'Each of your units has a program ready for every term: choose one on the left to start it, with its dates and meeting nights filled in.' : 'Add the sections you run, such as your Cubs and your Scouts. Each then has a program ready for every term.'}</p>
       <div class="empty-actions"><button class="btn btn-primary" type="button" data-empty="units">${has ? 'Your units' : 'Add a unit'}</button>
       <button class="btn btn-outline" type="button" data-empty="open">Open a file</button></div>`;
+  }
+  const invite = account && typeof invitesWaiting !== 'undefined' ? invitesWaiting[0] : null;
+  if (invite) {
+    return `${icon}<h2>You're invited to ${esc(invite.group?.name || 'a group')}</h2>
+      <p>Join it to plan your unit's programs with its other leaders.</p>
+      <div class="empty-actions"><button class="btn btn-primary" type="button" data-empty="join">Join ${esc(invite.group?.name || 'the group')}</button>
+      <button class="btn btn-outline" type="button" data-empty="start">Start a program of my own</button></div>`;
   }
   return `${icon}<h2>No program yet</h2>
     <p>Start a term's program: a few questions, and every meeting night of the term is filled in for you.</p>
@@ -3718,11 +3731,13 @@ function bindEvents() {
     if (b.dataset.empty === 'units') openUnitsBox();
     if (b.dataset.empty === 'open') importJson();
     if (b.dataset.empty === 'signin') openSignIn();
+    if (b.dataset.empty === 'join' && invitesWaiting[0]) askToJoin(invitesWaiting[0]);
   });
   $('#directory').addEventListener('qs-side-collapse', () => { if (state) applyZoom(); });
   $('#btnDirMove').onclick = () => openLibraryBox();
   $('#dirList').onclick = (e) => {
     if (e.target.closest('[data-dir-signin]')) { openSignIn(); return; }
+    if (e.target.closest('[data-dir-join]') && invitesWaiting[0]) { askToJoin(invitesWaiting[0]); return; }
     const calendar = e.target.closest('[data-calendar]');
     if (calendar) { openCalendar(calendar.dataset.calendar); return; }
     const term = e.target.closest('[data-term]');
