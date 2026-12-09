@@ -991,7 +991,11 @@ let accountLeaving = false;   // stops the page's last save from writing the pro
 function renderAccountButton() {
   // The app switcher lists the internal dashboard for sysadmins (the API is what refuses everyone else)
   const sysadmin = accountsOn() && signedIn() && !!me?.roles?.includes('sysadmin');
-  $$('qs-app-switcher').forEach((el) => el.toggleAttribute('sysadmin', sysadmin));
+  $$('qs-app-switcher').forEach((el) => {
+    el.toggleAttribute('sysadmin', sysadmin);
+    // ...and leaves out an app none of their groups lets them into (Quarters Master, for a leader given no access)
+    el.memberships = accountsOn() && signedIn() ? me?.groups ?? null : null;
+  });
   // The line under the sidebar says where programs are saved
   const where = $('#saveWhere');
   if (where && accountsOn()) {
