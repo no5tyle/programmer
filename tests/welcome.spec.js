@@ -386,14 +386,27 @@ test.describe('signed in on a first visit', () => {
     ] });
     await expect.poll(() => page.evaluate(() => library.current)).toBe('lib22222');
     await expect(page.locator('.wz')).toHaveCount(0);
-    expect(await page.evaluate(() => localStorage.getItem('scoutProgramBuilder.welcome'))).toBe('done');
+    // ...but the tour, once, for the group's program: what's said is about the group
+    await expect(page.locator('.tour-tip h3')).toHaveText('Settings');
+    await expect(page.locator('.tour-tip')).toContainText("locked here");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('scoutProgramBuilder.welcome'))).toBe('done');
+    for (let i = 0; i < 6; i++) await page.click('[data-tour="next"]');
+    await expect(page.locator('.tour-tip h3')).toHaveText('Your programs');
+    await expect(page.locator('.tour-tip')).toContainText("1st Example's programs are here, under each of your units");
+    await page.click('[data-tour="end"]');
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => library.current)).toBe('lib22222');
+    await page.waitForTimeout(800);
+    await expect(page.locator('.tour-layer')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
   test("in a group whose library is empty, still no wizard: the group's terms are there to start", async ({ page, context }) => {
     const errors = await arrive(page, context, { groups: [GROUP] });
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('scoutProgramBuilder.welcome'))).toBe('done');
+    // The tour waits until a term's program is open
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('scoutProgramBuilder.welcome'))).toBe('tour');
     await expect(page.locator('.wz')).toHaveCount(0);
+    await expect(page.locator('.tour-layer')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

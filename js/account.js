@@ -2067,6 +2067,8 @@ async function askToJoin(i) {
     await loadMe();
     await changeGroup(r.json.id);
     const joined = allGroups().find((g) => g.id === r.json.id);
+    // Joined instead of the wizard: the tour, once they open a program (js/welcome.js)
+    if (typeof welcomeState === 'function' && welcomeState() === 'pending') setWelcomeState('tour');
     toast(joined?.plan ? `You're in ${joined.name}. Choose a term in the programs list to open or start its program.` : `You're in ${joined?.name || group}.`);
     return true;
   } catch (err) {
@@ -2079,4 +2081,6 @@ async function askToJoin(i) {
 let accountReady = Promise.resolve();
 
 /** True once the account has programs to show, or groups whose library has them: no need for the setup wizard. */
-const accountHasPrograms = () => signedIn() && (library.items.some((x) => x.version != null) || (me?.groups || []).length > 0);
+// (An empty program started for them on this visit doesn't count: it may be saved to the account before this is asked)
+const accountHasPrograms = () => signedIn() && (library.items.some((x) => x.version != null && !isBlankProgram(readJSON(programKey(x.id))))
+  || (me?.groups || []).length > 0);

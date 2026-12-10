@@ -2112,6 +2112,8 @@ function challengeIconOnly(c) {
 }
 
 function renderAll() {
+  // A group member's first program open: the tour (js/welcome.js)
+  if (typeof firstTourWhenOpen === 'function') setTimeout(firstTourWhenOpen, 0);
   // A program in a group's library has the group's styling, locked (js/account.js)
   if (typeof applyLibrary === 'function') applyLibrary(state, undefined, false);
   // Its term, for the group calendar to open at (js/calendar.js)
