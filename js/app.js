@@ -3141,7 +3141,8 @@ async function importCsv(text, fileName) {
 const PDF_LIBS = [
   // This site's copy, changed so text is drawn where it sits in its cell in every browser (see its first lines)
   '/js/vendor/html2canvas-1.4.1.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+  // jsPDF 4.2.1 (fixes the advisories against 2.5.x), kept here rather than loaded from cdnjs
+  '/js/vendor/jspdf-4.2.1.umd.min.js',
 ];
 
 function loadScript(src) {
