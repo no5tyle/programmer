@@ -66,11 +66,12 @@ body.mobile .m-app { display: flex; flex-direction: column; min-height: 100vh; m
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .m-lab { font-weight: 400; color: var(--muted); }
 .m-act i { font-weight: 400; color: var(--muted); }
-.m-meta { font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.m-meta .sep { margin: 0 5px; color: var(--muted); }
+.m-meta { font-size: 12.5px; color: var(--text-2); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+/* Each bit whole, on the next line if it doesn't fit: "Wombat", not "Wo…" */
+.m-meta > span { white-space: nowrap; }
+.m-chal { display: inline-flex; align-items: center; gap: 5px; flex-basis: 100%; }
+.m-chal .ch-icon { width: 16px; height: 16px; }
 .m-meta .patrol { font-weight: 700; }
-.m-ch { flex: none; display: grid; }
-.m-ch .ch-icon { width: 26px; height: 26px; }
 .m-chev { width: 16px; height: 16px; flex: none; color: var(--muted); }
 .m-row.off { background: repeating-linear-gradient(135deg, var(--surface-2) 0 7px, var(--fill) 7px 14px); border-radius: 10px; }
 .m-row.off .m-act { font-style: italic; color: var(--text-2); }
@@ -205,7 +206,7 @@ body.mobile .popover:has(.prog-list) { min-width: min(340px, calc(100vw - 24px))
 
 /* Dark mode: some challenge icons are dark navy, so give icons outside the sheet a light disc to sit on */
 @media screen and (prefers-color-scheme: dark) {
-  .m-ch .ch-icon, .m-chip .ch-icon, .choice .ch-icon, .ch-preview .ch-icon {
+  .m-chal .ch-icon, .m-chip .ch-icon, .choice .ch-icon, .ch-preview .ch-icon {
     border-radius: 50%; background: rgba(255, 255, 255, .88); padding: 2px;
   }
 }

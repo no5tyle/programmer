@@ -57,7 +57,8 @@ test.describe('signed out', () => {
     await page.click('.modal button:has-text("Replace it")');
     await expect(page.locator('.modal-body')).toContainText("takes this one's place");
     await page.click('.modal [data-i="1"]');
-    expect(await page.evaluate(() => [library.items.length, state.rows[0].activity])).toEqual([1, '']);
+    // A fresh term: meeting nights, with no activities of the old program's ('Night hike')
+    expect(await page.evaluate(() => [library.items.length, state.rows.some((r) => r.activity === 'Night hike')])).toEqual([1, false]);
     expect(await page.evaluate(() => library.current)).not.toBe(first);
     expect(await page.evaluate((id) => localStorage.getItem(`scoutProgramBuilder.program.${id}`), first)).toBeNull();
 

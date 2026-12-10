@@ -278,6 +278,61 @@ function termSummary(t) {
   return `<b>${day(s)} – ${day(e)} ${e.getFullYear()}</b> · ${n} ${esc(DAY_LONG[t.meetingDay])} meeting${n === 1 ? '' : 's'}`;
 }
 
+/**
+ * A new term, as one short step: the state, the term, the meeting night and its times, with how many meetings that
+ * makes. `t` is where it starts (a copy is changed); `fixed` leaves the term itself as it is (a unit's term chosen
+ * from its list). Answers the term as chosen, or null if they cancel.
+ */
+async function askNewTerm(t, { title, intro = '', start = 'Start', fixed = false }) {
+  const d = { ...t };
+  if (termPreset(d)) [d.start, d.end] = termPreset(d);
+  const thisYear = new Date().getFullYear();
+  const years = [...new Set([thisYear - 1, thisYear, thisYear + 1, thisYear + 2, d.year])].sort();
+  const pending = modal({
+    title,
+    body: `${intro ? `<p>${intro}</p>` : ''}
+      <div class="wz-term" id="ntForm">
+        ${fixed ? '' : `<label class="field wz-wide"><span>State or territory</span>
+          <select data-nt="region">${REGIONS.map(([v, label]) => `<option value="${v}" ${v === d.region ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
+        <label class="field"><span>Year</span>
+          <select data-nt="year">${years.map((y) => `<option ${y === d.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+        <label class="field"><span>Term</span>
+          <select data-nt="term">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === d.term ? 'selected' : ''}>Term ${n}</option>`).join('')}</select></label>`}
+        <label class="field wz-wide"><span>Meeting night</span>
+          <select data-nt="meetingDay">${[1, 2, 3, 4, 5, 6, 0].map((n) => `<option value="${n}" ${n === d.meetingDay ? 'selected' : ''}>${DAY_LONG[n]}</option>`).join('')}</select></label>
+        <label class="field"><span>Starts at</span><input type="time" data-nt="startTime" value="${esc(d.startTime || '')}"></label>
+        <label class="field"><span>Finishes at</span><input type="time" data-nt="endTime" value="${esc(d.endTime || '')}"></label>
+        <div class="wz-dates wz-wide" ${termPreset(d) ? 'hidden' : ''}>
+          <label class="field"><span>Term starts</span><input type="date" data-nt="start" value="${esc(d.start || '')}"></label>
+          <label class="field"><span>Term ends</span><input type="date" data-nt="end" value="${esc(d.end || '')}"></label>
+        </div>
+      </div>
+      <p class="wz-summary" id="ntSummary" aria-live="polite">${termSummary(d)}</p>
+      <p class="hint">Public holidays are marked as weeks off. How dates and times look is in Settings.</p>`,
+    buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' }, { label: start, value: 'go', cls: 'btn-primary' }],
+  });
+  const form = $('#ntForm');
+  form.addEventListener('change', (e) => {
+    const el = e.target.closest('[data-nt]');
+    if (!el) return;
+    const k = el.dataset.nt;
+    d[k] = ['year', 'term', 'meetingDay'].includes(k) ? +el.value : el.value;
+    if (['region', 'year', 'term'].includes(k)) {
+      const preset = termPreset(d);
+      if (preset) [d.start, d.end] = preset;
+      $('.wz-dates', form).hidden = !!preset;
+      $('[data-nt="start"]', form).value = d.start || '';
+      $('[data-nt="end"]', form).value = d.end || '';
+    }
+    $('#ntSummary').innerHTML = termSummary(d);
+  });
+  // A time typed but not yet left (no change event) counts too
+  const go = await pending;
+  if (!go) return null;
+  form.querySelectorAll('input[data-nt]').forEach((el) => { d[el.dataset.nt] = el.value; });
+  return d;
+}
+
 /* ---------------------------------------------------------------- tour */
 
 // What the tour says depends on where the person is: signed in, in a group, in one of its programs

@@ -74,6 +74,11 @@ test("starting a term: ready to fill in, carried on from the unit's last program
   await expect(unit(page, 'banksia').locator('.term-tab[aria-current]')).toHaveText('Term 2 2027');
   // A unit with no program yet starts from its section
   await unit(page, 'mob').locator('.term-tab:has-text("Term 4 2026")').click();
+  // ...asking first which night it meets
+  await expect(page.locator('.modal h2')).toHaveText('Mob: Term 4 2026');
+  await page.selectOption('[data-nt="meetingDay"]', '3');
+  await page.click('.modal button:has-text("Start program")');
+  await expect.poll(() => [...server.programs.values()].find((p) => p.unit === 'mob')?.data.term.meetingDay).toBe(3);
   await expect.poll(() => [...server.programs.values()].find((p) => p.unit === 'mob')?.data.branding.section).toBe('joeys');
 });
 

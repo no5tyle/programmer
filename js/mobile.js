@@ -41,6 +41,7 @@ function shortDate(r) {
 
 function rowMeta(r) {
   if (r.noMeeting) return '';
+  const ch = state.challenges.find((c) => c.id === r.challenge);
   const visible = (k) => state.columns.find((c) => c.key === k)?.visible;
   const bits = [];
   // The patrol's colour on its own reads as nothing: named with its column (Patrol, or the group's own word)
@@ -49,7 +50,8 @@ function rowMeta(r) {
   if (r.leader && visible('leader')) bits.push(`<span>${esc(r.leader)}</span>`);
   if (r.where && visible('where')) bits.push(`<span>${esc(r.where)}</span>`);
   if (r.cost && r.cost !== '-' && visible('cost')) bits.push(`<span>${esc(r.cost)}</span>`);
-  return bits.join('<span class="sep">·</span>');
+  // The Challenge Area's icon alone means nothing to most leaders: named beside it, on a line of its own
+  return `${bits.join('')}${ch ? `<span class="m-chal">${challengeIconOnly(ch)}${esc(ch.label)}</span>` : ''}`;
 }
 
 function rowItem(r) {
@@ -61,13 +63,11 @@ function rowItem(r) {
   </button>`;
   }
   const cat = state.categories.find((c) => c.id === r.category);
-  const ch = state.challenges.find((c) => c.id === r.challenge);
   const time = r.noMeeting ? '' : (r.time || '').split('\n')[0];
   const meta = rowMeta(r);
   return `<button class="m-row ${r.noMeeting ? 'off' : ''}" data-id="${r.id}" ${cat && !r.noMeeting ? `style="--cat:${esc(cat.color)}"` : ''}>
     <span class="m-when"><b>${esc(shortDate(r))}</b>${time ? `<small>${esc(time)}</small>` : ''}</span>
     <span class="m-what"><span class="m-act">${r.activity ? esc(r.activity) : '<i>Add activity</i>'}</span>${meta ? `<small class="m-meta">${meta}</small>` : ''}</span>
-    ${ch && !r.noMeeting ? `<span class="m-ch">${challengeIconOnly(ch)}</span>` : ''}
     <svg class="m-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
   </button>`;
 }
@@ -626,8 +626,8 @@ function openShare() {
         </div>
         <div class="m-group-label">${canShare ? 'Send a file' : 'Download a file'}</div>
         <div class="m-group">
-          ${accountsOn() ? item('live', '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>', 'Live link for families', 'A page and calendar that always show the latest program') : ''}
-          ${item('ics', '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', 'Calendar for families', 'Adds every meeting to Google, Apple or Outlook calendars')}
+          ${accountsOn() ? item('live', '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>', 'Link for families', 'A page and calendar that always show the latest program') : ''}
+          ${item('ics', '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', accountsOn() ? 'Calendar file' : 'Calendar for families', accountsOn() ? 'A one-off copy for Google, Apple or Outlook: it won\'t update' : 'Adds every meeting to Google, Apple or Outlook calendars')}
           ${item('csv', '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>', 'Activities spreadsheet', 'For other leaders to edit in Excel or Google Sheets')}
           ${item('json', '<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>', 'Full program file', 'Everything, including branding and settings')}
         </div>`;

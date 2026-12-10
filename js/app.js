@@ -1961,6 +1961,11 @@ function startColumnResize(e) {
   grip.addEventListener('pointercancel', end);
 }
 
+/** The page's scale on screen, as last fitted. Below READABLE_SCALE its text is too small to read comfortably. */
+let lastScale = 1;
+const READABLE_SCALE = 0.7;
+const paperScale = () => lastScale;
+
 function applyZoom() {
   const paper = $('#paper'), wrap = $('#paperWrap'), canvas = $('#canvas');
   const w = paper.offsetWidth, h = paper.offsetHeight;
@@ -1971,6 +1976,7 @@ function applyZoom() {
   const s = fullScreen ? Math.max(0.15, Math.min(avail / w, availH / h))
     : zoom === 'fit' ? Math.max(0.15, Math.min(1.5, avail / w)) : +zoom;
   paper.style.transform = `scale(${s})`;
+  lastScale = s;
   wrap.style.width = `${w * s}px`;
   wrap.style.height = `${h * s}px`;
 }
@@ -3266,7 +3272,7 @@ async function openHelp() {
     ['How do I change the term or meeting night?', 'Open <b>Term &amp; meeting night</b> (in <b>Settings</b>, above the program, or the menu on a phone), choose the term and night, then press <b>Generate meeting dates</b>.'],
     ['How do I add an activity?', 'Click any cell on the program and type. <b>Add activity</b> adds one on the next meeting night; the <b>+</b> by a week\'s name adds one on any day of that week.'],
     ['How do I mark a week off, like a public holiday?', 'Click the <b>⋮</b> at the right-hand end of the row and choose <b>Mark as no meeting</b>. On a phone, tap the week and turn on <b>No meeting this week</b>.'],
-    ['How do I print it or send it to families?', '<b>Share</b>, then <b>Print</b> or <b>Save as PDF</b>. <b>Calendar for families</b> gives a file that adds every meeting to their phone\'s calendar. On a phone, use <b>Share</b>.'],
+    ['How do I print it or send it to families?', `<b>Share</b>, then <b>Print</b> or <b>Save as PDF</b>. ${accountsOn() ? '<b>Link for families</b> gives them a page and a calendar that keep up with your changes.' : '<b>Calendar for families</b> gives a file that adds every meeting to their phone\'s calendar.'} On a phone, use <b>Share</b>.`],
     ['How do I give it to another leader?', 'Press <b>File</b>, then <b>Save file</b>, and send them the file (by email or message). They open it with <b>File</b>, then <b>Open a file</b>. On a phone: <b>Share</b>, then <b>Full program file</b>.'],
     accountsOn()
       ? ['How do I use it on another computer or phone?', '<b>Sign in</b> on both, with the same email address. Your programs save to your account, so they\'re there on any device you sign in on. There\'s no password: we email you a link.']
@@ -3296,16 +3302,16 @@ function openExportPopover(anchor) {
     ${pending ? '<p class="share-pending">Families still see the version before your latest changes. <button type="button" class="btn btn-primary btn-sm" data-export="publish">Publish changes</button></p>' : ''}
     <div class="pop-sub">For families</div>
     <div class="menu">
-      ${accountsOn() ? '<button data-export="live"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Live link for families</button>' : ''}
+      ${accountsOn() ? '<button data-export="live"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Link for families</button>' : ''}
       <button data-export="print"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print</button>
       <button data-export="pdf"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Save as PDF</button>
-      <button data-export="ics"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>Calendar for families</button>
+      <button data-export="ics"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>${accountsOn() ? 'Calendar file' : 'Calendar for families'}</button>
     </div>
     <div class="pop-sub">For leaders</div>
     <div class="menu">
       <button data-export="csv"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Activities spreadsheet</button>
     </div>
-    <p class="hint">${accountsOn() ? 'The live link is a page and a calendar families add once, and they update themselves. ' : ''}The calendar file adds every meeting to Google, Apple or Outlook. The spreadsheet opens in Excel or Google Sheets.</p>`, { type: 'export' });
+    <p class="hint">${accountsOn() ? 'The link is a page and a calendar that families add once, and they keep up with your changes. A calendar file is a one-off copy. ' : 'The calendar file adds every meeting to Google, Apple or Outlook. '}The spreadsheet opens in Excel or Google Sheets.</p>`, { type: 'export' });
   pop.querySelectorAll('[data-export]').forEach((b) => {
     b.onclick = () => {
       closePopover();
@@ -3369,17 +3375,15 @@ async function newProgram() {
   if (!how) return;
   const t = state.term;
   const next = t.term >= 4 ? { year: t.year + 1, term: 1 } : { year: t.year, term: t.term + 1 };
-  const choice = await modal({
+  // One short step: the term (next term to start with), the meeting night and its times
+  const chosen = await askNewTerm({ ...t, ...next, start: '', end: '' }, {
     title: 'Start a new program',
-    body: (how === 'replace'
-      ? "<p>The new program takes this one's place on this device. It keeps your branding, leaders, columns and lists, with fresh meeting dates.</p>"
-      : '<p>The new one keeps your branding, leaders, columns and lists, with fresh meeting dates. A group\'s program has the group\'s styling.</p>')
-      + (choosing ? `<label class="field"><span>Keep it in</span><select id="newPlace">${places.map((x) => `<option value="${esc(x.value)}"${x.value === (here || 'me') ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>` : ''),
-    buttons: [{ label: 'Cancel', value: null, cls: 'btn-text' },
-      { label: `Same term (T${t.term} ${t.year})`, value: 'same', cls: 'btn-outline' },
-      { label: `Next term (T${next.term} ${next.year})`, value: 'next', cls: 'btn-primary' }],
+    intro: how === 'replace'
+      ? "The new program takes this one's place on this device. It keeps your branding, leaders, columns and lists."
+      : 'It keeps your branding, leaders, columns and lists. Choose its term and meeting night: the meeting dates are filled in for you.',
+    start: 'Start program',
   });
-  if (!choice) return;
+  if (!chosen) return;
   const place = choosing ? splitPlace($('#newPlace').value) : { owner: undefined, unit: null };
   // The person's own counts towards their cap; a group's library doesn't
   if (choosing && !place.owner) { how = await newProgramGate(); if (!how) return; }
@@ -3392,7 +3396,7 @@ async function newProgram() {
   save();
   const prev = state;
   state = c;
-  if (choice === 'next') { Object.assign(state.term, next); if (!applyTermPreset()) { state.term.start = ''; state.term.end = ''; } }
+  Object.assign(state.term, chosen);
   state.rows = generateRows();
   state = prev;
   if (how === 'replace') replaceProgram(c); else addProgram(c);
@@ -3826,10 +3830,12 @@ function init() {
   state = load();
   bindEvents();
   renderAll();
-  // The settings pane as it was left: open the first time
-  let paneClosed = false;
-  try { paneClosed = localStorage.getItem(PANE_KEY) === 'closed'; } catch { /* open */ }
-  setSettingsOpen(!paneClosed, false);
+  // The settings pane as it was left. The first time it's open, unless the screen is too narrow for it and a
+  // program that can still be read beside it: then the program has the room, and Settings brings the pane back
+  let pane = null;
+  try { pane = localStorage.getItem(PANE_KEY); } catch { /* not kept */ }
+  setSettingsOpen(pane !== 'closed', false);
+  if (!pane && zoom === 'fit' && paperScale() < READABLE_SCALE) setSettingsOpen(false, false);
   accountInit();   // Sign in, and saving to the account (js/account.js)
   // Fonts change text metrics — refit once they're ready.
   if (document.fonts?.ready) document.fonts.ready.then(() => fit());

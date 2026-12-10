@@ -1715,13 +1715,24 @@ async function startTermProgram(key) {
   const before = mine.find((x) => x.year * 10 + x.term < year * 10 + term) || mine[0];
   let base = null;
   if (before && (await fetchForOpen(before.id))) base = readJSON(programKey(before.id));
+  // A unit's first term: its meeting night and times aren't known yet, so they're asked, with the term's dates
+  let first = null;
+  if (!base) {
+    const d = defaultState().term;
+    first = await askNewTerm({ ...d, region: regionOf(gid), year, term }, {
+      title: `${unit.name}: Term ${term} ${year}`,
+      intro: 'Which night does the unit meet? The meeting dates are filled in for you.',
+      start: 'Start program', fixed: true,
+    });
+    if (!first) return;
+  }
   const c = base ? copyOf(normalise(base)) : defaultState();
   c.branding.versionText = '';
   c.rows = [];
   c.extras = { ...c.extras, dates: [], notes: [] };
   c.unit = unitId;
   if (!base) { c.branding.section = unit.section; c.branding.sectionName = unit.name; c.branding.color = SECTIONS[unit.section]?.color || c.branding.color; }
-  Object.assign(c.term, { region: regionOf(gid), year, term });
+  Object.assign(c.term, first || {}, { region: regionOf(gid), year, term });
   applyLibrary(c, owner);
   save();
   const prev = state;

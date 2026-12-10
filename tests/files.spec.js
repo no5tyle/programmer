@@ -152,7 +152,7 @@ test.describe('files', () => {
   test('programs: new next term, switch, delete, survive reload', async ({ page }) => {
     await page.evaluate(() => { state.rows[0].activity = 'Kept'; renderAll(); });
     await page.click('#btnDirNew');
-    await page.click('.modal [data-i="2"]');
+    await page.click('.modal [data-i="1"]');
     expect(await page.evaluate(() => `T${state.term.term} ${state.term.year}`)).toBe('T1 2027');
     await page.click('#directory [data-open]:has-text("Term 4 2026")');
     expect(await page.evaluate(() => state.rows[0].activity)).toBe('Kept');

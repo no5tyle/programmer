@@ -114,6 +114,8 @@ test.describe("with only a group's Group plan", () => {
       s.libraries.set('g1', { units: [{ id: 'banksia', name: 'Banksia Cubs', section: 'cubs' }], styling: null, region: 'SA', myUnits: ['banksia'] });
     });
     await page.locator('.dir-unit[data-unit="banksia"] .term-tab:has-text("Term 1 2027")').click();
+    // The unit's first term: its meeting night is asked
+    await page.click('.modal button:has-text("Start program")');
     await expect.poll(() => page.evaluate(() => libItem(library.current)?.owner)).toBe('group:g1');
     await expect(page.locator('#readOnlyNote')).toBeHidden();
     await expect.poll(() => [...server.programs.values()].map((p) => [p.owner, p.unit])).toEqual([['group:g1', 'banksia']]);

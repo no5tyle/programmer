@@ -124,7 +124,7 @@ test.describe('the programs directory', () => {
   test('New starts a program, and it appears in its place', async ({ page }) => {
     errors = await openApp(page);
     await page.click('#btnDirNew');
-    await page.click('.modal [data-i="2"]');   // next term
+    await page.click('.modal [data-i="1"]');   // Start program (next term)
     await expect(page.locator('.dir-item')).toHaveCount(2);
     await expect(page.locator('.dir-item b').first()).toContainText('Term 1 2027');
   });
