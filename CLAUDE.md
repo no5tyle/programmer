@@ -10,3 +10,12 @@ updates the Program Builder's page on qstored.org, in the same piece of work:
 3. Demo data in screenshots uses short, clean names and emails (Akela, `akela@example.com`): never real people, and never long generated addresses.
 
 See no5tyle/qstored's README, "Keeping the product pages up to date".
+
+## Keep the tour up to date
+
+The in-app tour (`js/welcome.js`: `TOUR_DESKTOP` and `TOUR_MOBILE`) explains the builder's screens in words. Any change
+that makes something the tour says out of date (a button renamed or moved, a feature added, changed or removed, a step
+that works differently, such as on a touch screen) updates the tour's text and targets in the same piece of work.
+Before finishing a change, read the tour's steps against it. The welcome questions and the Help answers
+(`js/app.js`: `openHelp`) are kept up to date the same way.
+
