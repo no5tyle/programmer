@@ -210,12 +210,20 @@ function defaultState() {
 }
 
 /** Merge a loaded/imported object over defaults so older files keep working. */
+/**
+ * A picture a program carries (its logo, a challenge's own icon), if it's one: an image as a base64 data: address,
+ * as the builder makes them. Anything else (from a file or another copy of the program) is dropped, never put on the page.
+ */
+const IMAGE_SRC = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
+const imageSrc = (v) => (typeof v === 'string' && IMAGE_SRC.test(v) ? v : null);
+
 function normalise(raw) {
   const d = defaultState();
   if (!raw || typeof raw !== 'object') return d;
   const s = { ...d, ...raw };
   s.branding = { ...d.branding, ...(raw.branding || {}) };
   if (!['named', 'emblem'].includes(s.branding.logoStyle)) s.branding.logoStyle = 'named';
+  s.branding.logo = imageSrc(s.branding.logo);
   // A style that's gone (Rounded, Cards) is the grid
   if (!TABLE_STYLES.includes(s.branding.tableStyle)) s.branding.tableStyle = 'classic';
   s.term = { ...d.term, ...(raw.term || {}) };
@@ -235,6 +243,7 @@ function normalise(raw) {
   if (OLD_SECTION_COLORS[s.branding.section] && s.branding.color?.toUpperCase() === OLD_SECTION_COLORS[s.branding.section]) {
     s.branding.color = SECTIONS[s.branding.section].color;
   }
+  s.challenges.forEach((c) => { if (c && typeof c === 'object' && c.icon !== undefined) c.icon = imageSrc(c.icon); });
   s.challenges.forEach((c) => { if (OLD_CHALLENGE_COLORS[c.id] && c.color?.toUpperCase() === OLD_CHALLENGE_COLORS[c.id]) c.color = DEFAULT_CHALLENGES.find((d) => d.id === c.id).color; });
   s.rows = Array.isArray(raw.rows) ? raw.rows.map((r) => ({ ...newRowShape(), ...r, id: r.id || uid(), rich: normaliseRich(r.rich) })) : [];
   s.rows.forEach((r) => { migrateRed(r); normaliseCellStyle(r); });
@@ -1337,7 +1346,7 @@ function groupNameHTML() {
 
 function logoHTML() {
   const b = state.branding;
-  if (b.logo) return `<img src="${b.logo}" alt="">`;
+  if (imageSrc(b.logo)) return `<img src="${esc(b.logo)}" alt="">`;
   // The section's logo with its name under it, or the emblem alone (Styling → Section logo)
   const official = SECTIONS[b.section]?.[b.logoStyle === 'emblem' ? 'emblem' : 'logo'];
   if (official) return `<img src="${official}" alt="${esc(SECTIONS[b.section].name)} logo">`;
@@ -1352,7 +1361,7 @@ function challengeHTML(id) {
   let icon = '';
   let named = false;
   if (mode !== 'text') {
-    if (c.icon) icon = `<img class="ch-icon" src="${c.icon}" alt="${esc(c.label)}">`;
+    if (imageSrc(c.icon)) icon = `<img class="ch-icon" src="${esc(c.icon)}" alt="${esc(c.label)}">`;
     else if (official) {
       // The official "named" artwork already carries the name; only use it if the label is unchanged.
       named = mode === 'both' && c.label === official.label;

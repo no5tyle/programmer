@@ -11,11 +11,11 @@ async function watchPolicy(page) {
   });
 }
 
-test('the policy lets no script in from anywhere but the app itself and the PDF libraries', async ({ page }) => {
+test('the policy lets no script in from anywhere but the app itself', async ({ page }) => {
   await page.goto('/');
   const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
   const scripts = /script-src ([^;]+)/.exec(policy)[1].trim().split(/\s+/);
-  expect(scripts).toEqual(["'self'", 'https://cdnjs.cloudflare.com']);
+  expect(scripts).toEqual(["'self'"]);
   expect(policy).toContain("object-src 'none'");
 });
 
@@ -55,4 +55,25 @@ test('asks leaders to keep young people\'s details out, under the program but no
   await expect(page.locator('#privacyNote')).toContainText("keep young people's names");
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('#privacyNote')).toBeHidden();
+});
+
+test("a program file's logo or icon that isn't an image is dropped, never put on the page", async ({ page }, info) => {
+  await watchPolicy(page);
+  const errors = await openApp(page);
+  const example = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'examples', 'example-program.json'), 'utf8'));
+  const hostile = 'data:image/png;"><iframe id="injected" srcdoc="<b>x</b>"></iframe><img src="';
+  example.branding = { ...example.branding, groupName: 'Hostile file', logo: hostile };
+  example.challenges = [{ id: 'own', label: 'Own', color: '#555555', icon: hostile }];
+  const file = info.outputPath('hostile.json');
+  require('fs').writeFileSync(file, JSON.stringify(example));
+  await page.click('#btnFile');
+  await page.click('#btnImport');
+  await page.setInputFiles('#fileJson', file);
+  await expect.poll(() => page.evaluate(() => state.branding.groupName)).toBe('Hostile file');
+  expect(await page.evaluate(() => [state.branding.logo, state.challenges[0].icon])).toEqual([null, null]);
+  await expect(page.locator('#injected')).toHaveCount(0);
+  // Even put straight into the state, it isn't drawn
+  await page.evaluate((v) => { state.branding.logo = v; state.challenges[0].icon = v; state.rows[0].challenge = 'own'; renderAll(); }, hostile);
+  await expect(page.locator('#injected')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
