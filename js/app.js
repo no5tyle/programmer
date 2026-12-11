@@ -2231,7 +2231,7 @@ function dmyFieldHTML(id, iso, label) {
   return `<label class="field"><span>${label}</span><span class="dmy">
     <input type="text" id="${id}" inputmode="numeric" autocomplete="off" placeholder="DD/MM/YYYY" value="${esc(dmy(iso))}" data-iso="${esc(iso || '')}">
     <button type="button" class="icon-btn dmy-cal" data-for="${id}" title="Choose from a calendar" aria-label="Choose ${label.toLowerCase()} from a calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
-    <input type="date" class="dmy-native" tabindex="-1" aria-hidden="true" value="${esc(iso || '')}">
+    <input type="date" class="dmy-native" data-qs-date="native" tabindex="-1" aria-hidden="true" value="${esc(iso || '')}">
   </span></label>`;
 }
 /** Wires a DD/MM/YYYY field: `onChange()` after each change that's a date (or cleared); a typed non-date says so. */

@@ -5,7 +5,7 @@
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const { program, mockAccount, openAccountApp, SIGN_IN_LINK } = require('./account-helpers');
-const { pdfPages, pdfPageSize } = require('./helpers');
+const { pdfPages, pdfPageSize, fillDate } = require('./helpers');
 
 const EXAMPLE = require('../examples/example-program.json');   // Cubs, Term 1 2027 (SA), from 1 Feb
 const UNITS = [
@@ -151,11 +151,11 @@ test('those with every unit add, change and delete group events, and hide an ent
   await page.click('.modal [data-i="1"]');
   await expect(page.locator('#ceError')).toHaveText('Give it a name.');
   await page.fill('#ceTitle', 'Working bee');
-  await page.fill('#ceStart', '2027-02-27');
-  await page.fill('#ceEnd', '2027-02-26');
+  await fillDate(page, '#ceStart', '2027-02-27');
+  await fillDate(page, '#ceEnd', '2027-02-26');
   await page.click('.modal [data-i="1"]');
   await expect(page.locator('#ceError')).toHaveText('It ends before it starts.');
-  await page.fill('#ceEnd', '');
+  await fillDate(page, '#ceEnd', '');
   await page.uncheck('#ceAll');
   await page.click('.modal [data-i="1"]');
   await expect(page.locator('#ceError')).toContainText("Choose who it's for");
@@ -199,7 +199,7 @@ test("changed by someone else meanwhile: the change goes onto theirs, and neithe
   server.calendars.set('g1/2027-1', { ...theirs, events: [...theirs.events, { id: 'gang', title: 'Gang Show', start: '2027-03-27', end: '', time: '', where: '', units: 'all' }], updatedAt: '2026-11-17T00:00:00.000Z' });
   await page.click('#calAdd');
   await page.fill('#ceTitle', 'Working bee');
-  await page.fill('#ceStart', '2027-02-27');
+  await fillDate(page, '#ceStart', '2027-02-27');
   await page.click('.modal [data-i="1"]');
   await expect(item(page, 'Working bee')).toHaveCount(1);
   await expect(item(page, 'Gang Show')).toHaveCount(1);
@@ -322,7 +322,7 @@ test('on a phone: the week by week list, opened from the programs menu', async (
   await expect(page.locator('.m-cal-item', { hasText: 'Hike planning' })).toContainText('Kingfisher Scouts');
   await page.click('#mCalAdd');
   await page.fill('#ceTitle', 'Working bee');
-  await page.fill('#ceStart', '2027-02-27');
+  await fillDate(page, '#ceStart', '2027-02-27');
   await page.click('.modal [data-i="1"]');
   await expect(page.locator('.m-cal-item', { hasText: 'Working bee' })).toHaveCount(1);
   expect(server.calendars.get('g1/2027-1').events).toHaveLength(3);

@@ -1,5 +1,6 @@
 // The first-visit setup wizard and the tour after it (js/welcome.js).
 const { test, expect, devices } = require('@playwright/test');
+const { fillDate } = require('./helpers');
 
 function watchErrors(page) {
   const errors = [];
@@ -29,7 +30,7 @@ async function runWizard(page) {
   // A region without built-in dates asks for them
   await page.selectOption('[data-wt="region"]', 'custom');
   await expect(page.locator('.wz-dates')).toBeVisible();
-  await page.fill('[data-wt="end"]', '2027-03-01');
+  await fillDate(page, '[data-wt="end"]', '2027-03-01');
   await expect(page.locator('.wz-summary')).toHaveText('28 Jan – 1 Mar 2027 · 4 Wednesday meetings');
   await page.selectOption('[data-wt="region"]', 'VIC');
   await expect(page.locator('.wz-summary')).toHaveText('28 Jan – 25 Mar 2027 · 8 Wednesday meetings');

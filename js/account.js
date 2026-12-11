@@ -521,7 +521,7 @@ function clashText(path, data) {
   if (path[0] === 'rows') {
     const row = (data.rows || []).find((r) => r.id === path[1]);
     const what = { activity: 'activity', description: 'description', date: 'date', time: 'time', uniform: 'uniform' }[path[2]] || 'details';
-    return row?.date ? `the ${what} on ${new Date(`${row.date}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}` : `a row's ${what}`;
+    return row?.date ? `the ${what} on ${new Date(`${row.date}T12:00`).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })}` : `a row's ${what}`;
   }
   return { branding: 'the styling', term: 'the term settings', extras: 'the dates and notes', options: 'the layout' }[path[0]] || 'the settings';
 }

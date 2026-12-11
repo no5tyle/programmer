@@ -63,4 +63,13 @@ function pdfPageSize(buf) {
   return m ? [+m[3] - +m[1], +m[4] - +m[2]] : null;
 }
 
-module.exports = { loadData, openApp, fontsLoaded, fillCubs, pdfPages, pdfPageSize };
+/**
+ * Types a date into a date field as a person does: day first, in the DD/MM/YYYY box that js/qs-date.js stands in for
+ * the browser's own date field (which it hides). `iso` is the date as it's kept, '2027-02-27', or '' to clear it.
+ */
+async function fillDate(page, selector, iso) {
+  const box = page.locator(selector).locator('xpath=preceding-sibling::span[contains(@class,"qs-date")][1]//input[contains(@class,"qs-date-text")]');
+  await box.fill(iso ? iso.split('-').reverse().join('/') : '');
+}
+
+module.exports = { loadData, openApp, fontsLoaded, fillCubs, pdfPages, pdfPageSize, fillDate };
