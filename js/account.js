@@ -540,6 +540,7 @@ async function takeTheirs(id, theirs, by = theirs.updatedBy) {
   if (open && busyEditing()) { liveWaiting = true; return true; }
   const theirData = normalise(theirs.data);
   const mine = open ? clone(state) : readJSON(programKey(id));
+  if (!mine) return false;
   const { data, clashes } = mergeProgram(JSON.parse(baseJson), mine, theirData);
   const merged = normalise(data);
   const json = JSON.stringify(merged);
@@ -1938,10 +1939,13 @@ function flushOnLeave() {
   if (session.expiresAt - Date.now() < 5000) return;   // no time to renew the token; it goes next time
   const json = localStorage.getItem(programKey(item.id));
   if (!json || json.length > 60000) return;   // browsers only send small requests from a closing page
-  fetch(`${ACCOUNT.apiBase.replace(/\/$/, '')}/api/v1/programs/${item.id}`, {
-    method: 'PUT', keepalive: true,
-    headers: { Authorization: `Bearer ${session.idToken}`, 'Content-Type': 'application/json', 'If-Match': `"${item.version}"` },
-    body: JSON.stringify({ name: item.name, data: JSON.parse(json) }),
+  const path = `/programs/${item.id}`;
+  const body = { name: item.name, data: JSON.parse(json) };
+  const scope = groupOfRequest(path, body);
+  const headers = { Authorization: `Bearer ${session.idToken}`, 'Content-Type': 'application/json', 'If-Match': `"${item.version}"` };
+  if (scope) headers['X-Qstored-Group'] = scope;
+  fetch(`${ACCOUNT.apiBase.replace(/\/$/, '')}/api/v1${path}`, {
+    method: 'PUT', keepalive: true, headers, body: JSON.stringify(body),
   }).catch(() => {});
 }
 

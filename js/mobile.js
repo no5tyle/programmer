@@ -65,7 +65,7 @@ function rowItem(r) {
   const cat = state.categories.find((c) => c.id === r.category);
   const time = r.noMeeting ? '' : (r.time || '').split('\n')[0];
   const meta = rowMeta(r);
-  return `<button class="m-row ${r.noMeeting ? 'off' : ''}" data-id="${r.id}" ${cat && !r.noMeeting ? `style="--cat:${esc(cat.color)}"` : ''}>
+  return `<button class="m-row ${r.noMeeting ? 'off' : ''}" data-id="${esc(r.id)}" ${cat && !r.noMeeting ? `style="--cat:${esc(safeHex(cat.color, '#eeeeee'))}"` : ''}>
     <span class="m-when"><b>${esc(shortDate(r))}</b>${time ? `<small>${esc(time)}</small>` : ''}</span>
     <span class="m-what"><span class="m-act">${r.activity ? esc(r.activity) : '<i>Add activity</i>'}</span>${meta ? `<small class="m-meta">${meta}</small>` : ''}</span>
     <svg class="m-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
@@ -331,7 +331,7 @@ function editorHTML(r) {
   // A formattable text field (js/rich.js): its toolbar hovers above it while it's being edited
   function richField(k, text, row, ph = '') {
     const tall = k === 'description' || k === 'notes';
-    return `<div class="m-field"><span id="mf-${k}">${esc(text)}</span><div class="m-rich ${tall ? 'tall' : ''}" contenteditable="true" data-rich data-f="${k}" data-row="${row.id}" style="text-align:${typedCellAlign(row.id, k)}" role="textbox" aria-multiline="true" aria-labelledby="mf-${k}" spellcheck="true"${ph ? ` data-ph="${esc(ph)}"` : ''}>${richHTML(row, k)}</div></div>`;
+    return `<div class="m-field"><span id="mf-${k}">${esc(text)}</span><div class="m-rich ${tall ? 'tall' : ''}" contenteditable="true" data-rich data-f="${k}" data-row="${esc(row.id)}" style="text-align:${safeAlign(typedCellAlign(row.id, k))}" role="textbox" aria-multiline="true" aria-labelledby="mf-${k}" spellcheck="true"${ph ? ` data-ph="${esc(ph)}"` : ''}>${richHTML(row, k)}</div></div>`;
   }
   return `
     <div class="m-card">
@@ -357,7 +357,7 @@ function editorHTML(r) {
         <p class="hint">On the family page and in the calendar for families. Not printed.</p>
       </div>
       <div class="m-card"><div class="m-field"><span>Highlight</span>
-        ${chips('category', [...state.categories.map((c) => ({ value: c.id, html: `<span class="dot" style="background:${esc(c.color)}"></span>${esc(c.label)}` })), { value: '', html: 'None' }], r.category)}
+        ${chips('category', [...state.categories.map((c) => ({ value: c.id, html: `<span class="dot" style="background:${esc(safeHex(c.color, '#eeeeee'))}"></span>${esc(c.label)}` })), { value: '', html: 'None' }], r.category)}
       </div>
 </div>`}
     <div class="m-actions">

@@ -125,7 +125,7 @@ const calUnits = () => {
   const order = (s) => { const i = Object.keys(SECTIONS).indexOf(s); return i < 0 ? 99 : i; };
   return (cal.data?.units || []).slice().sort((a, b) => order(a.section) - order(b.section) || a.name.localeCompare(b.name));
 };
-const calUnitColor = (u) => u?.color || SECTIONS[u?.section]?.color || '#8e8e93';
+const calUnitColor = (u) => safeHex(u?.color, SECTIONS[u?.section]?.color || '#8e8e93');
 const calCalendar = () => cal.data?.calendar || { title: '', showLeaders: false, events: [], hidden: [], notes: '', updatedAt: null };
 
 /**

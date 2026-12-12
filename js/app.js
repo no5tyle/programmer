@@ -214,8 +214,10 @@ function defaultState() {
  * A picture a program carries (its logo, a challenge's own icon), if it's one: an image as a base64 data: address,
  * as the builder makes them. Anything else (from a file or another copy of the program) is dropped, never put on the page.
  */
-const IMAGE_SRC = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
+const IMAGE_SRC = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
 const imageSrc = (v) => (typeof v === 'string' && IMAGE_SRC.test(v) ? v : null);
+const safeHex = (v, fallback) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : fallback);
+const safeAlign = (v, fallback = 'center') => (v === 'left' || v === 'center' || v === 'right' ? v : fallback);
 
 function normalise(raw) {
   const d = defaultState();
@@ -224,10 +226,12 @@ function normalise(raw) {
   s.branding = { ...d.branding, ...(raw.branding || {}) };
   if (!['named', 'emblem'].includes(s.branding.logoStyle)) s.branding.logoStyle = 'named';
   s.branding.logo = imageSrc(s.branding.logo);
+  s.branding.color = safeHex(s.branding.color, d.branding.color);
   // A style that's gone (Rounded, Cards) is the grid
   if (!TABLE_STYLES.includes(s.branding.tableStyle)) s.branding.tableStyle = 'classic';
   s.term = { ...d.term, ...(raw.term || {}) };
   s.options = { ...d.options, ...(raw.options || {}) };
+  s.options.orientation = s.options.orientation === 'portrait' ? 'portrait' : 'landscape';
   s.extras = { ...d.extras, ...(raw.extras || {}) };
   if (!Array.isArray(s.extras.dates)) s.extras.dates = [];
   s.extras.dates.forEach((d) => { d.id = d.id || uid(); d.date = d.date || ''; d.endDate = d.endDate || ''; });
@@ -236,15 +240,20 @@ function normalise(raw) {
   if (!Array.isArray(s.branding.leaders)) s.branding.leaders = [];
   // Columns: keep saved order/labels, add any new built-in columns.
   const saved = Array.isArray(raw.columns) ? raw.columns.filter((c) => DEFAULT_COLUMNS.some((dc) => dc.key === c.key)) : [];
-  s.columns = saved.map((c) => ({ ...DEFAULT_COLUMNS.find((dc) => dc.key === c.key), ...c }));
+  s.columns = saved.map((c) => {
+    const def = DEFAULT_COLUMNS.find((dc) => dc.key === c.key);
+    return { ...def, ...c, align: safeAlign(c.align, def.align) };
+  });
   DEFAULT_COLUMNS.forEach((dc) => { if (!s.columns.some((c) => c.key === dc.key)) s.columns.push(clone(dc)); });
   // The old default heading 'Duty Patrol' is now 'Patrol' (a heading someone changed is kept)
   s.columns.forEach((c) => { if (c.key === 'patrol' && c.label === 'Duty Patrol') c.label = 'Patrol'; });
   if (OLD_SECTION_COLORS[s.branding.section] && s.branding.color?.toUpperCase() === OLD_SECTION_COLORS[s.branding.section]) {
     s.branding.color = SECTIONS[s.branding.section].color;
   }
-  s.challenges.forEach((c) => { if (c && typeof c === 'object' && c.icon !== undefined) c.icon = imageSrc(c.icon); });
+  s.categories.forEach((c) => { if (c && typeof c === 'object') c.color = safeHex(c.color, '#eeeeee'); });
+  s.challenges.forEach((c) => { if (c && typeof c === 'object') { if (c.icon !== undefined) c.icon = imageSrc(c.icon); c.color = safeHex(c.color, '#444444'); } });
   s.challenges.forEach((c) => { if (OLD_CHALLENGE_COLORS[c.id] && c.color?.toUpperCase() === OLD_CHALLENGE_COLORS[c.id]) c.color = DEFAULT_CHALLENGES.find((d) => d.id === c.id).color; });
+  s.patrols.forEach((p) => { if (p && typeof p === 'object') p.color = safeHex(p.color, '#444444'); });
   s.rows = Array.isArray(raw.rows) ? raw.rows.map((r) => ({ ...newRowShape(), ...r, id: r.id || uid(), rich: normaliseRich(r.rich) })) : [];
   s.rows.forEach((r) => { migrateRed(r); normaliseCellStyle(r); });
   s.styles = normaliseStyles(raw.styles);
@@ -452,16 +461,16 @@ function openProgramsMenu(anchor) {
     <div class="prog-list">
       ${items.map((x) => `
         <div class="prog-item ${x.id === library.current ? 'on' : ''}">
-          <button class="prog-open" data-open="${x.id}" ${x.id === library.current ? 'aria-current="true"' : ''}>
+          <button class="prog-open" data-open="${esc(x.id)}" ${x.id === library.current ? 'aria-current="true"' : ''}>
             <b>${esc(x.name)}</b>
             <span>${sub(x)}</span>
           </button>
-          ${account && x.hold && x.hold !== 'conflict' ? `<button class="icon-btn" data-addprog="${x.id}" title="Add to my account" aria-label="Add ${esc(x.name)} to my account"><svg viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg></button>` : ''}
-          <button class="icon-btn" data-delprog="${x.id}" title="Delete" aria-label="Delete ${esc(x.name)}"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+          ${account && x.hold && x.hold !== 'conflict' ? `<button class="icon-btn" data-addprog="${esc(x.id)}" title="Add to my account" aria-label="Add ${esc(x.name)} to my account"><svg viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg></button>` : ''}
+          <button class="icon-btn" data-delprog="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.name)}"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
         </div>`).join('')}
     </div>
     ${libGroups.map((g) => `<div class="pop-library"><div class="pop-title">${esc(libraryName(`group:${g.id}`))}</div>
-      ${libraryTermsHTML(g, library.items.filter((x) => x.owner === `group:${g.id}`), (x) => `<div class="prog-item"><button class="prog-open" data-open="${x.id}"><b>${esc(x.name)}</b><span>${esc(termLabel(x))}</span></button></div>`)}</div>`).join('')}
+      ${libraryTermsHTML(g, library.items.filter((x) => x.owner === `group:${g.id}`), (x) => `<div class="prog-item"><button class="prog-open" data-open="${esc(x.id)}"><b>${esc(x.name)}</b><span>${esc(termLabel(x))}</span></button></div>`)}</div>`).join('')}
     ${accountsOn() && !account ? `<div class="prog-signin"><span>Sign in to save it to your account, and open it on any device.</span><button class="btn btn-outline btn-sm" id="pSignIn">Sign in</button></div>` : ''}
     <div class="pop-actions">
       <button class="btn btn-primary btn-sm" id="pNewProg" title="Start another program for this term or the next, keeping your branding, leaders, columns and lists">New program</button>
@@ -1271,9 +1280,9 @@ function alignTypedCell(rowId, key, value) {
   pushHistory();
   ref.set({ ...ref.get(), a: value === ref.defaults.a ? undefined : value });
   const a = ref.get().a || ref.defaults.a;
-  const td = $(`#sheet tr[data-id="${rowId}"] .ed[data-key="${key}"]`)?.closest('td');
+  const td = $(`#sheet tr[data-id="${CSS.escape(rowId)}"] .ed[data-key="${CSS.escape(key)}"]`)?.closest('td');
   if (td) td.dataset.align = a;
-  $$(`.m-rich[data-row="${rowId}"][data-f="${key}"]`).forEach((el) => { el.style.textAlign = a; });
+  $$(`.m-rich[data-row="${CSS.escape(rowId)}"][data-f="${CSS.escape(key)}"]`).forEach((el) => { el.style.textAlign = a; });
   save(); fitSoon();
   return a;
 }
@@ -1287,7 +1296,7 @@ function typedCellAlign(rowId, key) {
 /** The style toolbar over a Week cell, until a click somewhere else (desktop). */
 function styleWeek(iso) {
   if (typeof setStyleTarget !== 'function') return;
-  setStyleTarget({ getEl: () => $(`#sheet td.c-week[data-week="${iso}"]`), ref: weekStyleRef(parseDate(iso)), outside: true });
+  setStyleTarget({ getEl: () => $(`#sheet td.c-week[data-week="${CSS.escape(iso)}"]`), ref: weekStyleRef(parseDate(iso)), outside: true });
 }
 
 /** The style toolbar over a cell while its picker is open (desktop). */
@@ -1295,7 +1304,7 @@ function styleCellWhilePicking(rowId, key) {
   const ref = cellStyleRef(rowId, key);
   if (!ref || typeof setStyleTarget !== 'function') return;
   setStyleTarget({
-    getEl: () => $(`#sheet tr[data-id="${rowId}"] td.c-${key}`),
+    getEl: () => $(`#sheet tr[data-id="${CSS.escape(rowId)}"] td.c-${CSS.escape(key)}`),
     avoid: () => (pop.hidden ? null : pop),
     ref,
   });
@@ -1350,7 +1359,7 @@ function logoHTML() {
   // The section's logo with its name under it, or the emblem alone (Styling → Section logo)
   const official = SECTIONS[b.section]?.[b.logoStyle === 'emblem' ? 'emblem' : 'logo'];
   if (official) return `<img src="${official}" alt="${esc(SECTIONS[b.section].name)} logo">`;
-  return `<span class="logo-glyph" style="color:${esc(b.color)}">⚜</span>`;
+  return `<span class="logo-glyph" style="color:${esc(safeHex(b.color, '#444444'))}">⚜</span>`;
 }
 
 function challengeHTML(id) {
@@ -1358,6 +1367,7 @@ function challengeHTML(id) {
   if (!c) return '';
   const mode = state.options.challengeDisplay;
   const official = CHALLENGE_ASSETS[c.id];
+  const color = safeHex(c.color, '#444444');
   let icon = '';
   let named = false;
   if (mode !== 'text') {
@@ -1367,20 +1377,20 @@ function challengeHTML(id) {
       named = mode === 'both' && c.label === official.label;
       icon = `<img class="ch-icon${named ? ' ch-named' : ''}" src="${named ? official.named : official.icon}" alt="${esc(c.label)}">`;
     } else {
-      icon = `<svg class="ch-icon" viewBox="0 0 24 24" style="fill:none;stroke:${esc(c.color)};stroke-width:1.5" role="img" aria-label="${esc(c.label)}"><circle cx="12" cy="12" r="10.6"/>`
-        + `<text x="12" y="15.6" text-anchor="middle" font-size="9" font-weight="700" style="fill:${esc(c.color)};stroke:none">${esc((c.label || '?')[0])}</text></svg>`;
+      icon = `<svg class="ch-icon" viewBox="0 0 24 24" style="fill:none;stroke:${esc(color)};stroke-width:1.5" role="img" aria-label="${esc(c.label)}"><circle cx="12" cy="12" r="10.6"/>`
+        + `<text x="12" y="15.6" text-anchor="middle" font-size="9" font-weight="700" style="fill:${esc(color)};stroke:none">${esc((c.label || '?')[0])}</text></svg>`;
     }
   }
   // A lone image ("fill") sizes itself to the row instead of making the row taller.
   if (named || mode === 'icon') return `<span class="ch fill">${icon}</span>`;
-  const label = `<span class="ch-label" style="color:${esc(c.color)}">${esc(c.label)}</span>`;
+  const label = `<span class="ch-label" style="color:${esc(color)}">${esc(c.label)}</span>`;
   return `<span class="ch">${icon}${label}</span>`;
 }
 
 function patrolHTML(name) {
   if (!name) return '';
   const p = state.patrols.find((x) => x.name.toLowerCase() === name.toLowerCase());
-  return `<span class="patrol" style="${p ? `color:${esc(p.color)}` : ''}">${esc(name)}</span>`;
+  return `<span class="patrol" style="${p ? `color:${esc(safeHex(p.color, '#444444'))}` : ''}">${esc(name)}</span>`;
 }
 
 function dateText(r, includeTime) {
@@ -1418,8 +1428,8 @@ function cellInner(col, r) {
   const k = col.key;
   const cat = state.categories.find((c) => c.id === r.category);
   const hl = state.options.highlight;
-  const tint = cat && !r.noMeeting && (hl === 'row' || (HL_KEYS[hl] || []).includes(k)) ? ` style="background:${esc(cat.color)}"` : '';
-  const align = ` data-align="${col.align || 'center'}"`;
+  const tint = cat && !r.noMeeting && (hl === 'row' || (HL_KEYS[hl] || []).includes(k)) ? ` style="background:${esc(safeHex(cat.color, '#eeeeee'))}"` : '';
+  const align = ` data-align="${safeAlign(col.align)}"`;
   const timeHidden = !state.columns.find((c) => c.key === 'time')?.visible;
 
   if (k === 'date') {
@@ -1533,7 +1543,7 @@ function renderSheet() {
     const ws = i === 0 ? rowWeekStart(r) : null;
     let spanned = false;
     const cells = cols.map((c) => {
-      if (r.emptyWeek && c.key === 'date') return `<td class="c-date"${c.align ? ` data-align="${c.align}"` : ''}><div class="dt">${esc(weekRangeText(parseDate(r.date)))}</div></td>`;
+      if (r.emptyWeek && c.key === 'date') return `<td class="c-date"${c.align ? ` data-align="${safeAlign(c.align)}"` : ''}><div class="dt">${esc(weekRangeText(parseDate(r.date)))}</div></td>`;
       if (r.emptyWeek && c.key !== 'week') {
         if (spanned) return '';
         spanned = true;
@@ -1548,7 +1558,7 @@ function renderSheet() {
       if (c.key !== 'week') return cellHTML(c, r);
       if (i > 0) return '';
       const label = typeof g.key === 'number' ? `${o.weekPrefix || ''}${g.key}` : (o.holidayLabel || '–');
-      const tint = cat && !r.noMeeting && o.highlight === 'row' && g.rows.length === 1 ? ` style="background:${esc(cat.color)}"` : '';
+      const tint = cat && !r.noMeeting && o.highlight === 'row' && g.rows.length === 1 ? ` style="background:${esc(safeHex(cat.color, '#eeeeee'))}"` : '';
       // Screen only (.ph): add an activity on any day of this week
       const add = ws && !r.emptyWeek ? `<button type="button" class="ph wk-add" data-add-week="${toISO(ws)}" title="Add an activity to this week" aria-label="Add an activity to ${esc(label)}"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>` : '';
       // Its style, if it has one (clicking the cell brings up the style toolbar)
@@ -1556,12 +1566,12 @@ function renderSheet() {
       const wcls = wst ? ` ${styleClasses(wst)}` : '';
       let wstyle = tint;
       if (wst?.c) wstyle = tint ? tint.replace(' style="', ` style="--fsc:${wst.c};`) : ` style="--fsc:${wst.c}"`;
-      return `<td class="c-week${wcls}" rowspan="${g.rows.length}" data-align="${wst?.a || c.align || 'center'}"${ws ? ` data-week="${toISO(ws)}"` : ''}${wstyle}><span class="wk">${esc(label)}</span>${add}</td>`;
+      return `<td class="c-week${wcls}" rowspan="${g.rows.length}" data-align="${wst?.a || safeAlign(c.align)}"${ws ? ` data-week="${toISO(ws)}"` : ''}${wstyle}><span class="wk">${esc(label)}</span>${add}</td>`;
     }).join('');
     const cls = [r.noMeeting && 'no-meeting', r.emptyWeek && 'empty-week', i > 0 && cols[0]?.key === 'week' && 'cont'].filter(Boolean).join(' ');
     // Every other week (shaded, if the program's striped)
     const wk = gi % 2 ? ' data-stripe' : '';
-    return `<tr data-id="${r.id}"${cls ? ` class="${cls}"` : ''}${wk}>${cells}</tr>`;
+    return `<tr data-id="${esc(r.id)}"${cls ? ` class="${cls}"` : ''}${wk}>${cells}</tr>`;
   }).join('')).join('');
 
   sheet.innerHTML = `
@@ -1631,8 +1641,9 @@ function applyPageSize() {
   paper.style.setProperty('--paper-h', `${h}mm`);
   paper.style.setProperty('--margin', `${m}mm`);
   paper.classList.toggle('is-landscape', w > h);
+  const orient = state.options.orientation === 'portrait' ? 'portrait' : 'landscape';
   $('#pageStyle').textContent =
-    `@page { size: ${state.options.paper === 'Letter' ? 'letter' : 'A4'} ${state.options.orientation}; margin: ${m}mm; }`;
+    `@page { size: ${state.options.paper === 'Letter' ? 'letter' : 'A4'} ${orient}; margin: ${m}mm; }`;
 }
 
 /**
@@ -2086,7 +2097,7 @@ function renderLists() {
     <div class="list-row col-row ${c.visible ? '' : 'off'}">
       <input type="checkbox" ${c.visible ? 'checked' : ''} data-list="columns" data-i="${i}" data-field="visible" title="Show column">
       <input type="text" value="${esc(c.label)}" data-list="columns" data-i="${i}" data-field="label">
-      <button class="icon-btn" data-align="${i}" title="Text alignment: ${c.align}" aria-label="Toggle alignment">
+      <button class="icon-btn" data-align="${i}" title="Text alignment: ${esc(safeAlign(c.align))}" aria-label="Toggle alignment">
         <svg viewBox="0 0 24 24">${c.align === 'left' ? '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>' : '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>'}</svg></button>
       <span class="move">
         <button class="icon-btn" data-move-col="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move up" title="Move this column left on the page"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
@@ -2288,7 +2299,7 @@ function openDatePopover(td, row) {
   // The time picker, in place of the date's (the cell is drawn again, so find it afresh)
   $('#pTime')?.addEventListener('click', () => {
     sortRows(); save(); renderDoc();
-    const cell = $(`#sheet tr[data-id="${row.id}"] td.c-date`);
+    const cell = $(`#sheet tr[data-id="${CSS.escape(row.id)}"] td.c-date`);
     const r = rowById(row.id);
     if (cell && r) openTimePopover(cell, r);
   });
@@ -2497,7 +2508,7 @@ function openPickPopover(td, row, key) {
 function openChoicePopover(td, row, key) {
   const items = key === 'challenge'
     ? state.challenges.map((c) => ({ value: c.id, html: `${challengeIconOnly(c)}<span>${esc(c.label)}</span>` }))
-    : state.patrols.map((p) => ({ value: p.name, html: `<span class="dot" style="background:${esc(p.color)}"></span><span>${esc(p.name)}</span>` }));
+    : state.patrols.map((p) => ({ value: p.name, html: `<span class="dot" style="background:${esc(safeHex(p.color, '#444444'))}"></span><span>${esc(p.name)}</span>` }));
   openPopover(td, `
     <div class="pop-title">${key === 'challenge' ? 'Challenge area' : 'Patrol'}</div>
     <div class="choice-list">
@@ -2532,7 +2543,7 @@ function openRowMenu(anchor, rowId) {
       <div class="menu-sep"></div>
       <div class="menu-label">Highlight</div>
       <div class="swatches">
-        ${state.categories.map((c) => `<button class="swatch ${r.category === c.id ? 'on' : ''}" data-cat="${c.id}" style="background:${esc(c.color)}" title="${esc(c.label)}"><span>${esc(c.label)}</span></button>`).join('')}
+        ${state.categories.map((c) => `<button class="swatch ${r.category === c.id ? 'on' : ''}" data-cat="${esc(c.id)}" style="background:${esc(safeHex(c.color, '#eeeeee'))}" title="${esc(c.label)}"><span>${esc(c.label)}</span></button>`).join('')}
         <button class="swatch none ${r.category ? '' : 'on'}" data-cat="" title="No highlight"><span>None</span></button>
       </div>
       <div class="menu-sep"></div>
@@ -2929,13 +2940,14 @@ function exportCalendar() {
 
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Scout Program Builder//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     `X-WR-CALNAME:${icsText([group, titleText()].filter(Boolean).join(' – '))}`];
+  const cleanUid = (v) => String(v ?? '').replace(/[\r\n]+/g, '');
   let count = 0;
   state.rows.forEach((r) => {
     const start = parseDate(r.date);
     if (!start || r.emptyWeek) return;
     const end = parseDate(r.endDate) && parseDate(r.endDate) >= start ? parseDate(r.endDate) : start;
     const [s, e] = r.noMeeting ? [null, null] : timesIn(r.time);
-    const ev = ['BEGIN:VEVENT', `UID:${r.id}@scout-program-builder`, `DTSTAMP:${stamp}`];
+    const ev = ['BEGIN:VEVENT', `UID:${cleanUid(r.id)}@scout-program-builder`, `DTSTAMP:${stamp}`];
     if (s != null) {
       // Times are local ("floating"), so they show as written wherever the family is.
       let finishDay = end, finish = e;
@@ -2967,7 +2979,7 @@ function exportCalendar() {
     const start = parseDate(x.date);
     if (!start) return;
     const end = parseDate(x.endDate) && parseDate(x.endDate) >= start ? parseDate(x.endDate) : start;
-    lines.push('BEGIN:VEVENT', `UID:extra-${x.id}@scout-program-builder`, `DTSTAMP:${stamp}`,
+    lines.push('BEGIN:VEVENT', `UID:extra-${cleanUid(x.id)}@scout-program-builder`, `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${ymd(start)}`, `DTEND;VALUE=DATE:${ymd(addDays(end, 1))}`,
       `SUMMARY:${icsText(x.what || group || 'Scout event')}`);
     if ((x.when || '').trim()) lines.push(`DESCRIPTION:${icsText(x.when)}`);
@@ -3000,7 +3012,9 @@ const CSV_ALIASES = {
 const headerKey = (h) => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 function csvCell(v) {
-  const s = String(v ?? '');
+  let s = String(v ?? '');
+  // Guard spreadsheets against formula injection while leaving a lone "-" ("none") untouched
+  if (/^[\t\r ]*[=+@\t\r]/.test(s) || (/^[\t\r ]*-/.test(s) && s.trim() !== '-')) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

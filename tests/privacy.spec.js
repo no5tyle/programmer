@@ -75,5 +75,42 @@ test("a program file's logo or icon that isn't an image is dropped, never put on
   // Even put straight into the state, it isn't drawn
   await page.evaluate((v) => { state.branding.logo = v; state.challenges[0].icon = v; state.rows[0].challenge = 'own'; renderAll(); }, hostile);
   await expect(page.locator('#injected')).toHaveCount(0);
+  // SVG data URLs are also dropped
+  const svg = 'data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9ImFsZXJ0KDEpIi8+';
+  expect(await page.evaluate((v) => imageSrc(v), svg)).toBeNull();
   expect(errors).toEqual([]);
 });
+
+test('hostile JSON fields cannot inject HTML, CSS, CSV formulas or iCalendar lines', async ({ page }, info) => {
+  await watchPolicy(page);
+  const errors = await openApp(page);
+  const example = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'examples', 'example-program.json'), 'utf8'));
+  example.options = { ...example.options, orientation: 'landscape } body { display: none' };
+  example.branding = { ...example.branding, groupName: 'Hardened file', color: '#111111;background:url(evil)' };
+  example.columns[0].align = 'center"><span id="inj-align">x</span><b x="';
+  example.categories[0].color = '#eeeeee;position:fixed';
+  example.rows[0].id = 'r1"><tr id="inj-row"></tr><tr data-x="\r\nSUMMARY:Spoofed';
+  example.rows[0].activity = '=CMD|\' /C calc\'!A0';
+  const file = info.outputPath('hostile-fields.json');
+  require('fs').writeFileSync(file, JSON.stringify(example));
+  await page.click('#btnFile');
+  await page.click('#btnImport');
+  await page.setInputFiles('#fileJson', file);
+  await expect.poll(() => page.evaluate(() => state.branding.groupName)).toBe('Hardened file');
+  await expect(page.locator('#inj-align, #inj-row')).toHaveCount(0);
+  expect(await page.locator('#pageStyle').textContent()).not.toContain('display: none');
+  expect(await page.evaluate(() => [state.options.orientation, state.columns[0].align, state.categories[0].color]))
+    .toEqual(['landscape', 'center', '#eeeeee']);
+  // CSV neutralizes formulas while keeping bare "-" untouched
+  expect(await page.evaluate(() => [csvCell('=1+1'), csvCell('+2+2'), csvCell('-1+1'), csvCell('-'), csvCell(' @SUM(A1)')]))
+    .toEqual(["'=1+1", "'+2+2", "'-1+1", '-', "' @SUM(A1)"]);
+  // ICS strips CR/LF from UID
+  await page.click('#btnExport');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#popover [data-export="ics"]')]);
+  const icsFile = info.outputPath('safe.ics');
+  await dl.saveAs(icsFile);
+  const ics = require('fs').readFileSync(icsFile, 'utf8');
+  expect(ics).not.toContain('\r\nSUMMARY:Spoofed');
+  expect(errors).toEqual([]);
+});
+
