@@ -1,4 +1,4 @@
-// Invited to a group (on the group site) and sent straight here: asked to join it, rather than left to start alone.
+// Invited to a group (on the account site) and sent straight here: asked to join it, rather than left to start alone.
 // The API is stood in for by tests/account-helpers.js.
 const { test, expect } = require('@playwright/test');
 const { mockAccount, SIGN_IN_LINK } = require('./account-helpers');

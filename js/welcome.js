@@ -342,7 +342,7 @@ const tourGroupName = () => (typeof myGroups === 'function' && myGroups()[0]?.na
 const tourLibraryProgram = () => tourSignedIn() && !!(typeof libItem === 'function' && libItem(library.current)?.owner);
 
 const TOUR_DESKTOP = [
-  { target: ['#sidebar'], title: 'Settings', text: () => `Your term dates, meeting night, styling, leaders and patrols are here. Open any section to change it. Settings, above the program, hides and shows them.${tourLibraryProgram() ? ` The group's name, logo and look are set for every unit on the group site, so they're locked here.` : ''}`, always: true, enter: () => setSettingsOpen(true) },
+  { target: ['#sidebar'], title: 'Settings', text: () => `Your term dates, meeting night, styling, leaders and patrols are here. Open any section to change it. Settings, above the program, hides and shows them.${tourLibraryProgram() ? ` The group's name, logo and look are set for every unit on the account site, so they're locked here.` : ''}`, always: true, enter: () => setSettingsOpen(true) },
   { target: ['#paper'], title: 'Your program', text: 'This is the page families get. Click any cell to edit it: a toolbar above it sets bold, italic, colour and alignment. Click a Week cell to style the whole week. Use the ⋮ on a row\'s right-hand edge to add, move or delete it.' },
   // The + on a Week cell's left edge (it shows when the cell is hovered): shown, not clicked
   { target: ['#sheet .wk-add.tour-show'], title: 'Add to a week', text: 'The + on a Week cell\'s left edge (it shows when you point at the cell, and always on a touch screen) adds an activity on any day of that week: pick the day, and it\'s added to the week.', always: true, enter: tourShowWeekAdd, leave: tourHideWeekAdd },
