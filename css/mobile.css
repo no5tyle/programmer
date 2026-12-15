@@ -34,7 +34,7 @@ body.mobile .m-app { display: flex; flex-direction: column; min-height: 100vh; m
 .m-title-sub { max-width: 100%; font-size: var(--n5-bar-sub-size); line-height: 1.25; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-icon {
   width: var(--n5-bar-button-compact); height: var(--n5-bar-button-compact); flex: none; display: grid; place-items: center;
-  border: 1px solid var(--border); border-radius: var(--ui-radius-md); background: var(--ui-background); color: var(--text); box-shadow: var(--ui-shadow-xs); cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--ui-radius-md); background: var(--ui-background); color: var(--text); box-shadow: none; cursor: pointer;
 }
 .m-icon svg { width: 20px; height: 20px; }
 /* The app switcher, left of the program's name */
@@ -94,7 +94,7 @@ body.mobile .m-app { display: flex; flex-direction: column; min-height: 100vh; m
   font-size: 15px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .m-bottom button:active { background: var(--hover); }
-.m-bottom .m-primary { background: var(--primary); color: var(--primary-text); box-shadow: var(--ui-shadow-xs); }
+.m-bottom .m-primary { background: var(--primary); color: var(--primary-text); box-shadow: none; }
 
 /* Preview: the real sheet, scaled to the screen (pinch to zoom) */
 body.mobile.m-preview .m-app { display: none; }
@@ -169,7 +169,7 @@ body.mobile.m-preview .prog .ph, body.mobile.m-preview .prog .ed:empty::before, 
 .m-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .m-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px;
-  border: 1px solid var(--input-border); border-radius: var(--ui-radius-md); background: var(--ui-background); box-shadow: var(--ui-shadow-xs); font-size: 14px; cursor: pointer;
+  border: 1px solid var(--input-border); border-radius: var(--ui-radius-md); background: var(--ui-background); box-shadow: none; font-size: 14px; cursor: pointer;
 }
 .m-chip.on { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
 .m-chip .dot { width: 12px; height: 12px; margin: 0; }
@@ -214,7 +214,7 @@ body.mobile .popover:has(.prog-list) { min-width: min(340px, calc(100vw - 24px))
 .m-wk { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 9px; }
 .m-wk-add {
   position: relative; display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
-  border: 1px solid var(--border); border-radius: var(--ui-radius-sm); background: var(--ui-background); color: var(--text); box-shadow: var(--ui-shadow-xs); cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--ui-radius-sm); background: var(--ui-background); color: var(--text); box-shadow: none; cursor: pointer;
 }
 .m-wk-add svg { width: 14px; height: 14px; }
 /* A bigger area to tap than it looks */
@@ -229,7 +229,7 @@ body.mobile .popover:has(.prog-list) { min-width: min(340px, calc(100vw - 24px))
 .m-rich {
   width: 100%; min-height: 44px; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere;
   border: 1px solid var(--input-border); border-radius: var(--radius); background: transparent; color: var(--text);
-  box-shadow: var(--ui-shadow-xs); line-height: 1.35; cursor: text;
+  box-shadow: none; line-height: 1.35; cursor: text;
 }
 .m-rich.tall { min-height: 84px; }
 .m-rich:focus { outline: none; border-color: var(--ui-ring); box-shadow: var(--ui-focus); }
@@ -239,7 +239,7 @@ body.mobile .popover:has(.prog-list) { min-width: min(340px, calc(100vw - 24px))
 .m-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500; color: var(--text); }
 .m-style {
   min-width: 34px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--ui-radius-md);
-  background: var(--ui-background); color: var(--text); box-shadow: var(--ui-shadow-xs); font: 600 13px/1 system-ui, sans-serif; cursor: pointer;
+  background: var(--ui-background); color: var(--text); box-shadow: none; font: 600 13px/1 system-ui, sans-serif; cursor: pointer;
 }
 .m-style:active { background: var(--hover); }
 

@@ -323,7 +323,8 @@ test.describe('styles on picked fields (phone)', () => {
     await bar.locator('[data-fs-colour="#1e8e3e"]').tap();
     expect(await page.evaluate(() => state.rows[0].cellStyle)).toEqual({ leader: { c: '#1e8e3e' } });
     // A tap elsewhere in the editor takes it away
-    await panel.locator('.m-card').first().click({ position: { x: 5, y: 5 } });
+    // (along the top edge, clear of the card's rounded corner, where a tap goes to what's behind it)
+    await panel.locator('.m-card').first().click({ position: { x: 40, y: 5 } });
     await expect(bar).toBeHidden();
     await panel.locator('[data-panel-done]').click();
     await expect(page.locator('#sheet tbody tr:nth-child(1) td.c-leader .pick')).toHaveCSS('color', 'rgb(30, 142, 62)');
@@ -349,7 +350,7 @@ test.describe('week styles', () => {
     await expect(wk.locator('.wk')).toHaveCSS('font-style', 'italic');
     await expect(wk).toHaveAttribute('rowspan', '2');
     // Its + isn't styled (it keeps the app's text colour, not the week's), and still adds to the week
-    await expect(wk.locator('.wk-add')).toHaveCSS('color', 'rgb(10, 10, 10)');
+    await expect(wk.locator('.wk-add')).toHaveCSS('color', 'rgb(12, 12, 9)');
     await page.mouse.click(5, 300);
     await expect(bar).toBeHidden();
     // The style stays with the week when its activities change

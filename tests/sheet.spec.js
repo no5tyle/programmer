@@ -48,9 +48,9 @@ test.describe('sheet', () => {
     const sheets = await page.evaluate(() => [...document.styleSheets].map((x) => (x.href || '').split('/').pop().split('?')[0]).filter(Boolean));
     expect(sheets).toEqual(expect.arrayContaining(['no5tyle.css', 'shadcn.css', 'app.css', 'mobile.css']));
     await expect(page.locator('.appbar')).toHaveCSS('height', '60px');
-    // shadcn/ui's look (css/shadcn.css) supplies the colours: its neutral theme's background and primary
+    // shadcn/ui's look (css/shadcn.css) supplies the colours: its Olive theme's background and primary
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(page.locator('#btnExport')).toHaveCSS('background-color', 'rgb(23, 23, 23)');
+    await expect(page.locator('#btnExport')).toHaveCSS('background-color', 'rgb(29, 29, 22)');
     // The qStored app switcher (js/qstored-switcher.js) replaces the icon at the top left: qStored's apps only,
     // and the internal dashboard only for sysadmins (tests/account.spec.js)
     await page.locator('.appbar qs-app-switcher .qs-switch-btn').click();
