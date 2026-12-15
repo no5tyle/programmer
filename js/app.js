@@ -459,6 +459,7 @@ function openProgramsMenu(anchor) {
   openPopover(anchor, `
     <div class="pop-title">${account ? 'My programs' : 'Programs'} <span class="pop-sub">${where}</span></div>
     <div class="prog-list">
+      ${!items.length && account && typeof dirLoading === 'function' && dirLoading() ? '<qs-loading class="prog-loading" layout="lines" rows="3" bare label="Loading your programs…"></qs-loading>' : ''}
       ${items.map((x) => `
         <div class="prog-item ${x.id === library.current ? 'on' : ''}">
           <button class="prog-open" data-open="${esc(x.id)}" ${x.id === library.current ? 'aria-current="true"' : ''}>
@@ -486,12 +487,17 @@ function openProgramsMenu(anchor) {
   // Signed in: the list comes from the account, so bring it up to date while it's open
   if (account && !anchor.dataset.fresh) {
     const before = JSON.stringify(library.items);
-    refreshPrograms().then(() => {
-      if (pop.hidden || popCtx?.type !== 'programs' || !anchor.isConnected || JSON.stringify(library.items) === before) return;
+    const again = () => {
+      if (pop.hidden || popCtx?.type !== 'programs' || !anchor.isConnected) return;
+      // Still showing the programs on their way: draw it again once they're here, even if there are none
+      const waiting = !!pop.querySelector('.prog-loading');
+      if (waiting && dirLoading()) { setTimeout(again, 300); return; }
+      if (!waiting && JSON.stringify(library.items) === before) return;
       anchor.dataset.fresh = '1';
       openProgramsMenu(anchor);
       delete anchor.dataset.fresh;
-    }).catch(() => {});
+    };
+    refreshPrograms().then(again).catch(() => {});
   }
 }
 

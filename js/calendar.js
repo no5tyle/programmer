@@ -730,7 +730,7 @@ function renderMobileCalendar() {
       ${calWritable() ? '<button class="m-icon" type="button" id="mCalAdd" aria-label="Add a group event"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>' : ''}
     </header>
     <div class="m-cal-term">${calTermTabsHTML().replace('id="calTerm"', 'id="mCalTerm"')}</div>
-    <main class="m-cal-list">${!cal.data ? `<p class="cal-empty">${cal.failed ? "The calendar couldn't be loaded." : 'Loading the calendar…'}</p>`
+    <main class="m-cal-list">${!cal.data ? (cal.failed ? '<p class="cal-empty">The calendar couldn\'t be loaded.</p>' : '<qs-loading class="m-cal-loading" layout="lines" rows="8" bare label="Loading the calendar…"></qs-loading>')
       : !t ? '<p class="cal-empty">Nothing on it yet.</p>'
       : weeks.map((w) => {
         const days = w.days.map(day).join('');
