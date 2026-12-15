@@ -7,25 +7,26 @@ body.cal-open .cal-view { display: flex; flex-direction: column; flex: 1; min-he
 body.cal-open .appbar-actions > :not(#btnHelp) { display: none !important; }
 .cal-heading { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-right: 6px; }
 .cal-heading svg, .cal-view .btn svg, .icon-btn svg, .dir-cal svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.cal-term select { height: 36px; padding: 0 30px 0 12px; border-radius: 999px; border: 1px solid var(--border); background-color: var(--surface); font: inherit; }
-.cal-note { margin: 0 24px 4px; padding: 10px 14px; border-radius: 12px; background: var(--tint-fill); font-size: 13px; }
+.cal-term select { height: 36px; padding: 0 32px 0 12px; font: inherit; }
+.cal-note { margin: 0 24px 4px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--ui-radius-lg); background: var(--ui-muted); font-size: 13px; }
 .cal-canvas { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px 40px; }
 .cal-empty { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 64px 16px; color: var(--muted); text-align: center; }
 .cal-paper-wrap { position: relative; margin: 0 auto; }
 .cal-sheet { position: absolute; top: 0; left: 0; transform-origin: top left; }
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; background: var(--surface); }
+/* shadcn's Tabs list: a muted track, the chosen one raised */
+.seg { display: inline-flex; gap: 2px; padding: 3px; border: 0; border-radius: var(--ui-radius-lg); overflow: hidden; background: var(--ui-muted); }
 .seg button { border: 0; background: none; padding: 7px 12px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--border); }
-.seg button[aria-pressed="true"] { background: var(--tint-fill); color: var(--primary); font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--ui-background); color: var(--text); font-weight: 500; box-shadow: var(--ui-shadow-sm); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* In the Programs list, under a group's name */
 .dir-cal {
   display: flex; align-items: center; gap: 8px; width: 100%; margin: 4px 0 6px; padding: 7px 10px;
-  border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-weight: 600; font-size: 13.5px; text-align: left; cursor: pointer;
+  border: 0; border-radius: var(--ui-radius-md); background: transparent; color: var(--text); font: inherit; font-weight: 500; font-size: 13.5px; text-align: left; cursor: pointer;
 }
 .dir-cal:hover { background: var(--hover); }
-.dir-cal[aria-current="true"] { background: var(--tint-fill); color: var(--primary); }
+.dir-cal[aria-current="true"] { background: var(--ui-sidebar-accent); color: var(--text); box-shadow: inset 2px 0 0 var(--ui-primary); }
 .pop-library .dir-cal { padding: 8px 6px; }
 
 /* ------------------------------------------------ the pages: each an A4 landscape half (the A3 sheet is both) */
@@ -137,7 +138,7 @@ body.cal-open .appbar-actions > :not(#btnHelp) { display: none !important; }
 .m-cal-date { font-size: 12.5px; font-weight: 700; color: var(--muted); }
 .m-cal-item {
   display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 8px 10px; box-sizing: border-box;
-  border: 0; border-left: 4px solid var(--c, #1f2a44); border-radius: 10px; background: var(--t, var(--surface));
+  border: 0; border-left: 4px solid var(--c, #1f2a44); border-radius: var(--ui-radius-md); background: var(--t, var(--surface));
   color: #1d1d1f; font: inherit; font-size: 14px; text-align: left; cursor: pointer;
 }
 .m-cal-item.cal-event { background: #1f2a44; color: #fff; }
