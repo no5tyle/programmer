@@ -10,6 +10,8 @@ body.cal-open .appbar-actions > :not(#btnHelp) { display: none !important; }
 .cal-term select { height: var(--ui-control); padding: 0 32px 0 12px; font: inherit; }
 .cal-note { margin: 0 24px 4px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--ui-radius-lg); background: var(--ui-muted); font-size: 13px; }
 .cal-canvas { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px 40px; }
+/* The phone's calendar list on its way: its lines, as a Skeleton (qs-loading) */
+.m-cal-loading { padding: 16px; }
 .cal-empty { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 64px 16px; color: var(--muted); text-align: center; }
 .cal-paper-wrap { position: relative; margin: 0 auto; }
 .cal-sheet { position: absolute; top: 0; left: 0; transform-origin: top left; }

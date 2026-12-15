@@ -540,6 +540,7 @@ body.mobile .prog .col-grip { display: none; }
 /* Programs menu */
 .popover:has(.prog-list) { min-width: 320px; max-width: 380px; }
 .prog-list { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow-y: auto; margin: 0 -4px; }
+.prog-list .prog-loading { padding: 8px 12px; }
 .prog-item { display: flex; align-items: center; gap: 4px; border-radius: var(--ui-radius-sm); padding-right: 4px; }
 .prog-item:hover { background: var(--hover); }
 .prog-item.on { background: var(--tint-fill); }
