@@ -1132,7 +1132,7 @@ async function openShareBox() {
   let link = r.json.link;
   const groupLink = r.json.group;   // a library program's link is the group's
   if (!link && groupLink && !r.json.premium) {
-    toast(`${libraryName(`group:${groupLink.id}`)} is part of the Group plan, which the group's owner starts on the group site.`, 'error');
+    toast(`${libraryName(`group:${groupLink.id}`)} is part of the Group plan, which the group's owner starts on the account site.`, 'error');
     return;
   }
   if (!link && groupLink && !groupLink.canManage) {
@@ -1268,8 +1268,8 @@ async function openShareBox() {
 
 /* ---------------------------------------------------------------- a group's library (the Group plan) */
 
-const GROUP_SITE_URL = 'https://group.qstored.org/';
-/** A group's own page on the group site, in a new tab: `page` is members, programs (units and styling) or settings. */
+const GROUP_SITE_URL = 'https://account.qstored.org/';
+/** A group's own page on the account site (account.qstored.org/g/…), in a new tab: `page` is members, programs (units and styling) or settings. */
 function openGroupSite(gid, page = 'members') {
   window.open(`${GROUP_SITE_URL}g/${encodeURIComponent(gid)}/#/${page}`, '_blank', 'noopener');
 }
@@ -1350,7 +1350,7 @@ const managesGroup = (g) => !!g && (g.role === 'owner' || g.role === 'admin');
 const libraryName = (owner) => `${groupFor(owner)?.name || 'The group'}'s programs`;
 
 /**
- * Each group's library, from the group site's Programs page: { plan, canManage, units: [{ id, name, section }], styling }.
+ * Each group's library, from the group's Programs page on the account site: { plan, canManage, units: [{ id, name, section }], styling }.
  * Units are the sections as the group runs them (two Cubs packs, say); the styling is on every library program, and
  * can't be changed here (the API puts it on too, so it's the same everywhere).
  */
@@ -1449,7 +1449,7 @@ function lockStyling(keys) {
   const locked = new Set(keys);
   const g = groupFor(libItem(library.current)?.owner);
   const why = g
-    ? `Set by ${g.name}'s styling. ${managesGroup(g) ? 'Change it on the group site (Programs).' : "The group's owner and admins change it on the group site."}`
+    ? `Set by ${g.name}'s styling. ${managesGroup(g) ? 'Change it on the account site (your group\'s Programs).' : "The group's owner and admins change it on the account site."}`
     : '';
   const tip = (el, on) => { if (on && why) el.title = why; else el.removeAttribute('title'); };
   document.querySelectorAll('[data-bind^="branding."]').forEach((el) => {
@@ -1524,15 +1524,15 @@ async function openLibraryBox() {
   if (!signedIn()) { await programInAccount("Sharing with your group"); return; }
   await loadMe().catch(() => null);
   const groups = myGroups();
-  const site = `<a href="${GROUP_SITE_URL}#/programs" target="_blank" rel="noopener">group site</a>`;
+  const site = `<a href="${GROUP_SITE_URL}g/#/programs" target="_blank" rel="noopener">account site</a>`;
   if (!groups.length) {
     const go = await modal({
       title: "Share programs with your group",
       body: `<p>With the <b>Group plan</b>, a Scout group keeps its programs together, under its units, where every leader can open and change them, so they stay with the group when a leader moves on. Every program has the group's styling.</p>
-        <p class="hint">You're not in a group yet. A group is set up, and leaders invited, on the group site.</p>`,
-      buttons: [{ label: 'Close', value: null, cls: 'btn-text' }, { label: 'Open the group site', value: 'go', cls: 'btn-primary' }],
+        <p class="hint">You're not in a group yet. A group is set up, and leaders invited, on the account site.</p>`,
+      buttons: [{ label: 'Close', value: null, cls: 'btn-text' }, { label: 'Open the account site', value: 'go', cls: 'btn-primary' }],
     });
-    if (go) window.open(GROUP_SITE_URL, '_blank', 'noopener');
+    if (go) window.open(`${GROUP_SITE_URL}g/#/new`, '_blank', 'noopener');
     return;
   }
   const id = await programInAccount("Sharing with your group");
@@ -1556,7 +1556,7 @@ async function openLibraryBox() {
       ${places.length ? `<label class="field"><span>Move it to</span><select id="moveTo"><option value="" selected disabled>Choose a unit…</option>${places.map((p) => `<option value="${esc(p.value)}"${takenFor(p.value, id) ? ' class="taken"' : ''}>${esc(label(p))}</option>`).join('')}</select></label>
         ${termWords && places.some((p) => takenFor(p.value, id)) ? `<p class="hint">A unit marked <i>already has ${esc(termWords)}</i> keeps one program a term: moving there replaces it (you're asked first).</p>` : ''}` : ''}
       ${groups.filter((g) => !g.plan).map((g) => `<p class="hint">${esc(g.name)}'s programs are part of the Group plan, which the group's owner starts on the ${site}.</p>`).join('')}
-      ${groups.some((g) => g.plan && !unitsOf(g.id).length) ? `<p class="hint">The group's units, such as two Cubs packs, are set on the ${site}'s Programs page.</p>` : ''}`;
+      ${groups.some((g) => g.plan && !unitsOf(g.id).length) ? `<p class="hint">The group's units, such as two Cubs packs, are set on your group's Programs page on the ${site}.</p>` : ''}`;
     if (places.length) buttons.push({ label: 'Move', value: 'in', cls: 'btn-primary' });
   }
   const choice = await modal({ title: "Who can use this program", body, buttons });
@@ -1668,7 +1668,7 @@ function libraryTermsHTML(g, items, itemHTML) {
   // The group's calendar: every unit's term on one page (js/calendar.js)
   const calendar = typeof calendarEntryHTML === 'function' ? calendarEntryHTML(g) : '';
   return calendar + loadingLine + unitHTML + (others.length ? `<div class="dir-unit"><div class="dir-unit-head">${units.length ? 'Other programs' : ''}</div>${others.map(itemHTML).join('')}</div>` : '')
-    + (units.length || pending ? '' : `<p class="dir-empty">${esc(g.name)}'s units are set on the group site.</p>`)
+    + (units.length || pending ? '' : `<p class="dir-empty">${esc(g.name)}'s units are set on the account site.</p>`)
     // What a dashed term means, once, where there is one to start
     + (units.length && g.role !== 'council' && g.plan && units.some((u) => shown.some((t) => !programFor(owner, u.id, t.year, t.term)))
       ? '<p class="dir-hint">A dashed term has no program yet: choose it to start one.</p>' : '');
@@ -2002,9 +2002,9 @@ function accountInit() {
 /* ---------------------------------------------------------------- invites to a group */
 
 /*
- * Someone invited to a group (on the group site, by the email they sign in with) is asked to join it here too, so a
+ * Someone invited to a group (on the account site, by the email they sign in with) is asked to join it here too, so a
  * new leader sent straight to the Program Builder finds their group's programs rather than an empty start. "Not now"
- * leaves it for this visit; the empty page keeps offering it. Declining is on the group site.
+ * leaves it for this visit; the empty page keeps offering it. Declining is on the account site.
  */
 let invitesWaiting = [];   // GET /invites: those made out to their email, for groups they aren't in yet
 const INVITES_ASKED_KEY = 'qstored.program.invitesAsked';   // sessionStorage: invite ids already asked about

@@ -52,7 +52,7 @@ function others() {
     library(make('cubs3333', 'cubs', 'Cubs', '#FFC82E', 2027, 1), 'banksia')];
 }
 
-/** The group's units and styling, set on the group site's Programs page. */
+/** The group's units and styling, set on the group's Programs page on the account site. */
 const LIBRARY = {
   units: [{ id: 'banksia', name: 'Banksia Cubs', section: 'cubs' }, { id: 'kingfisher', name: 'Kingfisher Troop', section: 'scouts' }],
   styling: { shared: { groupName: '1st Wattle Creek Scout Group', font: 'Nunito' }, sections: {} },

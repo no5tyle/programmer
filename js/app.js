@@ -578,9 +578,9 @@ function renderDirectory() {
     if (g.own) return `<div class="dir-head dir-own">${esc(g.name)}</div>`;
     const mark = g.library ? '<svg class="dir-lib-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M8 19V5M12 19l3-14 4 1-3 14z"/></svg>'
       : `<span class="dir-dot"${g.color ? ` style="background:${esc(g.color)}"` : ''}></span>`;
-    // The group's owner and admins: its units and styling, on the group site
+    // The group's owner and admins: its units and styling, on the account site
     const settings = g.group && g.group.id !== 'me' && typeof managesGroup === 'function' && managesGroup(g.group)
-      ? `<button type="button" class="btn-link dir-units" data-group-site="${esc(g.group.id)}" title="The group's units and the styling on its programs (opens group.qstored.org)">Settings</button>` : '';
+      ? `<button type="button" class="btn-link dir-units" data-group-site="${esc(g.group.id)}" title="The group's units and the styling on its programs (opens account.qstored.org)">Settings</button>` : '';
     return `<div class="dir-head${g.library ? ' dir-library' : ''}">${mark}${esc(g.name)}${settings || `<span class="dir-count">${g.items.length}</span>`}</div>`;
   };
   // The open program: into a group's library (their own, when they're in a group), or out of one (its owner and admins,
@@ -741,7 +741,7 @@ function initEditChips() {
     const el = e.target.closest('[data-edit]');
     if (el && document.body.classList.contains('council') && !/^#(dates|notes)List/.test(el.dataset.edit)) return;
     if (!el || !sheet.contains(el)) return;
-    // Nothing to edit where the group's styling sets it (locked in Settings: changed on the group site)
+    // Nothing to edit where the group's styling sets it (locked in Settings: changed on the account site)
     const field = $(`#sidebar ${el.dataset.edit}`);
     if (!field || field.disabled || field.closest('.locked')) { if (target) hide(); return; }
     place(el);

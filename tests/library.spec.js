@@ -1,5 +1,5 @@
 // A group's library (the Group plan): one program a term for each unit, shown as a tab for each of its coming terms,
-// with the group's styling (set on the group site, locked here); a past term's program is kept as it was.
+// with the group's styling (set on the account site, locked here); a past term's program is kept as it was.
 // The API is stood in for by tests/account-helpers.js. The page's clock is fixed at 18 November 2026, so the terms
 // shown (SA's) are Term 4 2026 to Term 3 2027.
 const { test, expect } = require('@playwright/test');
@@ -131,7 +131,7 @@ test("a library program has the group's styling and its unit's name, locked; the
   await expect(page.locator('[data-bind="branding.titleTemplate"]')).toBeEnabled();
   // Nothing is written about it on the page: hovering a locked setting says why
   const fontField = page.locator('[data-bind="branding.font"]').first().locator('xpath=ancestor::*[contains(@class,"field")][1]');
-  await expect(fontField).toHaveAttribute('title', /Set by 1st Example's styling\. Change it on the group site/);
+  await expect(fontField).toHaveAttribute('title', /Set by 1st Example's styling\. Change it on the account site/);
   await expect(page.locator('.field.locked > span').first()).not.toContainText('the group');
   await expect(page.locator('#libraryStyleNote')).toHaveCount(0);
   await expect(page.locator('[data-bind="branding.titleTemplate"]').locator('xpath=ancestor::*[contains(@class,"field")][1]')).not.toHaveAttribute('title', /.*/);

@@ -54,7 +54,7 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
       server.nights.set(p.id, next);
       return [...next.values()].map(({ time, date, ...b }) => b);
     },
-    // Groups the person is in ({ id, name, role, plan }), and each one's library: { units, styling }, set on the group site
+    // Groups the person is in ({ id, name, role, plan }), and each one's library: { units, styling }, set on the account site
     groups, libraries: new Map(), calendars: new Map(),
     // Answers held back (a slow API): calls starting with a held prefix wait until it's let go
     holds: [],
@@ -316,7 +316,7 @@ async function mockAccount(page, { signedIn = false, limit = 3, programs = [], m
       }
       return json(route, 200, { mode: server.mode, ...server.own });
     }
-    // A group's library: its units and styling (changed on the group site), and moving programs in and out
+    // A group's library: its units and styling (changed on the account site), and moving programs in and out
     const lib = /^\/groups\/([^/]+)\/library$/.exec(path);
     if (lib) {
       const g = server.groups.find((x) => x.id === lib[1]);
